@@ -63,7 +63,7 @@ PCXX = P2528R0
 NC   = n2916
 DCURCXX = D2528R1
 NCURC   = n2932
-DOCS = README.md NEWS NOTICE LICENSE doc/c11.md doc/$(PCXX).html doc/$(DCURCXX).html \
+DOCS = README.md NEWS NOTICE LICENSE TODO doc/c11.md doc/$(PCXX).html doc/$(DCURCXX).html \
 	doc/$(PCXX).md doc/$(DCURCXX).md doc/$(NC).html doc/$(NC).md doc/$(NCURC).patch \
 	doc/$(NCURC).html doc/$(NCURC).md \
 	doc/tr31-bugs.md
@@ -397,3 +397,7 @@ install: $(LIB) $(MAN)
 	install -m0644 $(MAN1) $(DESTDIR)/$(PREFIX)/share/man/man1
 	install -m0644 $(MAN3) $(DESTDIR)/$(PREFIX)/share/man/man3
 	install -m0644 $(DOCS) $(DESTDIR)/$(PREFIX)/share/doc/libu8ident
+
+TODO: $(HEADER) $(NORMHDRS) $(HDRS) $(SRC) README.md NOTICE LICENSE
+	git ls-tree -r --name-only HEAD|grep -v Makefile.am|grep -v makefile.gnu | xargs grep -n TODO > TODO
+	cat TODO

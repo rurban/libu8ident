@@ -45,7 +45,7 @@ NC   = n2932
 DCURCXX = D2528R1
 NCURC   = nXXXX
 PDF = doc/$(PCXX).pdf doc/$(DCURCXX).pdf doc/$(NC).pdf doc/$(NCURC).pdf
-doc_DATA = README.md NEWS NOTICE LICENSE \
+doc_DATA = README.md NEWS NOTICE LICENSE TODO \
 	   doc/c11.md doc/$(PCXX).md doc/$(DCURCXX).md doc/$(NC).md \
 	   doc/$(NCURC).md doc/$(NCURC).patch \
 	   doc/tr31-bugs.md doc/u8ident_c.3.md
@@ -338,6 +338,11 @@ check-mdl check-docs:
 SCAN_BUILD = scan-build
 scan-build: clean
 	$(SCAN_BUILD) -V -o $(srcdir)/.analysis $(MAKE) -j4 &
+
+TODO: $(libu8ident_la_SOURCES) $(include_HEADERS) $(HDRS) README.md NOTICE LICENSE \
+		mkscripts.pl mktest-norm.pl makefile.gnu
+	git ls-tree -r --name-only HEAD|grep -v Makefile.am|grep -v makefile.gnu | xargs grep -n TODO > TODO
+	cat TODO
 
 man: $(dist_man1_MANS) $(dist_man3_MANS)
 

@@ -51,6 +51,7 @@ xx.p
 CRoaring/
 /build
 /build-asan
+/.build-cmake
 /build-[b-z0-9]*/
 /Scripts.txt
 /ScriptExtensions.txt
@@ -108,3 +109,7 @@ homo-sec-1.o
 Dockerfile.pandoc
 doc/P2528R*.pdf
 doc/n2932.pdf
+PerfectHash.pm
+PerfectHashInt.pm
+lb.sh
+rb.sh
