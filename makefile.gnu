@@ -185,6 +185,7 @@ check: test test-texts u8idlint example
 	./test-texts > texts.tst
 	diff texts.tst texts/result.lst && rm texts.tst
 	./u8idlint.test
+	./version.test
 	$(RUN_LD_PATH) ./example
 else
 ifeq (-DHAVE_CONFUS -DHAVE_CROARING,$(DEFINES))
@@ -193,6 +194,7 @@ check: test test-texts u8idlint example
 	./test-texts > texts.tst
 	diff texts.tst texts/result.lst && rm texts.tst
 	./u8idlint.test
+	./version.test
 	$(RUN_LD_PATH) ./example
 else
 check: test test-texts u8idlint example
@@ -200,6 +202,7 @@ check: test test-texts u8idlint example
 	./test-texts > texts.tst
 	diff texts.tst texts/result.lst && rm texts.tst
 	./u8idlint.test
+	./version.test
 	$(RUN_LD_PATH) ./example
 endif
 endif

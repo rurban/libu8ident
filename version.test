@@ -1,0 +1,29 @@
+#!/bin/sh
+# Check that the release versions in NEWS, include/u8ident.h and
+# u8idlint.1 agree.
+ROOT="$(dirname "$0")"
+
+news=$(sed -n 's/^libu8ident \([0-9][0-9.]*\) - .*/\1/p' "$ROOT/NEWS" | head -n1)
+hdr_def() {
+    sed -n "s/^#define U8IDENT_VERSION_$1 \([0-9][0-9]*\).*/\1/p" \
+        "$ROOT/include/u8ident.h"
+}
+hdr="$(hdr_def MAJOR).$(hdr_def MINOR).$(hdr_def PATCH)"
+man=$(sed -n 's/^\.TH U8IDLINT "1" "[^"]*" "u8idlint \([^"]*\)".*/\1/p' \
+          "$ROOT/u8idlint.1")
+
+rc=0
+if [ -z "$news" ]; then
+    echo "NEWS: no 'libu8ident X.Y.Z - DATE' entry"
+    rc=1
+fi
+if [ "$hdr" != "$news" ]; then
+    echo "include/u8ident.h U8IDENT_VERSION $hdr != NEWS $news"
+    rc=1
+fi
+if [ "$man" != "$news" ]; then
+    echo "u8idlint.1 version '$man' != NEWS $news"
+    rc=1
+fi
+[ $rc = 0 ] && echo "version $news"
+exit $rc

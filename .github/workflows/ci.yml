@@ -87,7 +87,6 @@ jobs:
           mingw-w64-x86_64-toolchain
           mingw-w64-x86_64-libtool
           mingw-w64-x86_64-perl
-          mingw-w64-x86_64-unifdef
           libtool
           autoconf-wrapper
           automake-wrapper

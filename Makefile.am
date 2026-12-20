@@ -83,7 +83,7 @@ EXTRA_DIST = mkscripts.pl mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
         mkgc.pl mkmedial.pl mkcasefold.pl \
 	mk-tr39-amalgam.pl makefile.gnu u8ident_c.h \
 	$(HDRS) $(doc_DATA) \
-	$(TEXTS) texts/result.lst u8idlint.test mkroar.c m4/ax_gcc_builtin.m4
+	$(TEXTS) texts/result.lst u8idlint.test version.test mkroar.c m4/ax_gcc_builtin.m4
 
 .c.i:
 	$(AM_V_CC)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.o$$||'`;\
@@ -219,7 +219,7 @@ regen-all: regen-scripts regen-norm regen-confus regen-man $(doc_DATA) doc/$(DCU
 	pkg docs patch-c-doc regen-c-patch docker-html docker-pdf
 
 EXTRA_PROGRAMS = mktr39 test test-texts example test_c test_texts_c example_c
-TESTS = test example test_c example_c
+TESTS = test example test_c example_c version.test
 if !HAVE_WINDOWS
 EXTRA_PROGRAMS += test_asan
 TESTS += test-texts.test u8idlint.test test_texts_c

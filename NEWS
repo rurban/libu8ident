@@ -1,6 +1,18 @@
 libu8ident NEWS -- history of user-visible changes.  -*-indented-text-*-
 Copyright (C) 2022, 2026 Reini Urban
 
+libu8ident 0.5.2 - 2026-12-20
+
+Fix order-dependent mixed-script checks: Latin after another script
+  was always accepted, so "аbcx" (Cyrillic + Latin) passed while "xаbc"
+  failed, and a Latin-confusable Greek letter before Latin was missed.
+Fix TR39_4 allowing two Recommended scripts without Latin, e.g.
+  Arabic + Thai or Greek + Bengali. Fixed in libu8ident and libu8ident_c.
+libu8ident_c.pc: define U8ID_PROFILE_DEFAULT=U8ID_PROFILE_TR39_4,
+  matching the hardcoded profile of libu8ident_c.
+Fix U8IDENT_VERSION_MAJOR/MINOR in u8ident.h (were 0.0), add
+  U8IDENT_VERSION_PATCH.
+
 libu8ident 0.5.1 - 2026-09-30
 
 Fix supplementary-plane nonspacing-mark checks on Windows, where wchar_t
