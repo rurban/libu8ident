@@ -61,6 +61,8 @@ typedef unsigned u8id_ctx_t;
 #ifndef U8ID_NORM_DEFAULT
 #  define U8ID_NORM_DEFAULT U8ID_NFC
 #endif
+// libu8ident_c is always TR39_4; its pkg-config Cflags define
+// U8ID_PROFILE_DEFAULT=U8ID_PROFILE_TR39_4 to match.
 #ifndef U8ID_PROFILE_DEFAULT
 #  define U8ID_PROFILE_DEFAULT U8ID_PROFILE_4
 #endif

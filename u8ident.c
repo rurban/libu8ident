@@ -289,6 +289,13 @@ static enum u8id_errors u8ident_check_latin_after(const struct ctx_t *ctx,
                                                   uint32_t greek_confus_cp) {
   const uint8_t *u8p = (ctx->count > 8) ? ctx->u8p : ctx->scr8;
   int other = 0;
+  // A compile-time U8ID_PROFILE overrides the runtime profile.
+#ifdef U8ID_PROFILE
+  const enum u8id_profile s_u8id_profile = (enum u8id_profile)U8ID_PROFILE;
+#endif
+  if (s_u8id_profile >= U8ID_PROFILE_5 &&
+      s_u8id_profile != U8ID_PROFILE_TR39_4)
+    return U8ID_EOK;
   for (int i = 0; i < ctx->count; i++) {
     switch (u8p[i]) {
     case SC_Bopomofo:

@@ -9,4 +9,4 @@ Description: TR39-specialized unicode security guidelines for identifiers, for C
 Version: @VERSION@
 URL: @PACKAGE_URL@
 Libs: -L${libdir} -lu8ident_c
-Cflags: -I${includedir}
+Cflags: -I${includedir} -DU8ID_PROFILE_DEFAULT=U8ID_PROFILE_TR39_4

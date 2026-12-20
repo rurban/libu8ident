@@ -395,6 +395,8 @@ enum u8id_options: [TR31](http://www.unicode.org/reports/tr31/)
 
 Initialize the library with a bitmask of options, which define the
 performed checks. Recommended is `(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, U8ID_TR31_TR39)`.
+`U8ID_PROFILE_DEFAULT` is `U8ID_PROFILE_4`, but `U8ID_PROFILE_TR39_4`
+with the `libu8ident_c` pkg-config Cflags, matching that library.
 
 `int u8ident_set_maxlength (int maxlen)`
 

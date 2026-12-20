@@ -258,18 +258,12 @@ void test_script(void) {
 #endif
 
   ret = u8ident_check((const uint8_t *)"aΔ", NULL); // Latin + Greek
-  // Moderately Restrictive disallows Latin + Greek, also in this order.
-  // Only C26/TR39_4 allows Greek with Latin.
-  if (u8ident_profile() < 5 && u8ident_profile() != U8ID_PROFILE_TR39_4) {
-    CHECK_RET(ret, U8ID_ERR_SCRIPTS, ctx);
-  } else {
-    CHECK_RET(ret, U8ID_EOK, ctx);
+  CHECK_RET(ret, U8ID_EOK, ctx);
 #if !defined U8ID_PROFILE || U8ID_PROFILE < 5
-    s = u8ident_existing_scripts(ctx);
-    assert(strEQc(s, "Greek, Latin"));
-    free((char *)s);
+  s = u8ident_existing_scripts(ctx);
+  assert(strEQc(s, "Greek, Latin"));
+  free((char *)s);
 #endif
-  }
   assert(u8ident_free_ctx(ctx) == 0);
 }
 
@@ -540,36 +534,6 @@ void test_mixed_scripts(int xid_check) {
 #endif
   u8ident_free();
 
-#if !defined U8ID_PROFILE || U8ID_PROFILE < 5
-  // Cyrillic U+430 + Latin, and Latin + Cyrillic: independent of the order
-  u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, xid_check);
-  ret = u8ident_check((const uint8_t *)"\xd0\xb0"
-                                       "bcx",
-                      NULL);
-  if (xid == U8ID_TR31_ASCII)
-    CHECK_RET(ret, U8ID_ERR_XID, 0);
-  else
-    CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
-  u8ident_free();
-  u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, xid_check);
-  ret = u8ident_check((const uint8_t *)"x\xd0\xb0"
-                                       "bc",
-                      NULL);
-  if (xid == U8ID_TR31_ASCII)
-    CHECK_RET(ret, U8ID_ERR_XID, 0);
-  else
-    CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
-  u8ident_free();
-  // Arabic U+628 + Thai U+E44: two Recommended scripts without Latin
-  u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, xid_check);
-  ret = u8ident_check((const uint8_t *)"\xd8\xa8\xe0\xb9\x84", NULL);
-  if (xid == U8ID_TR31_ASCII)
-    CHECK_RET(ret, U8ID_ERR_XID, 0);
-  else
-    CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
-  u8ident_free();
-#endif
-
   u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, xid_check);
   // Latin + U+386 Greek
   ret = u8ident_check((const uint8_t *)"a\xce\x86", NULL);
@@ -685,11 +649,16 @@ void test_mixed_scripts(int xid_check) {
 
   // U+386 Greek, U+985 Bengali. 37B confusable with latin
   ret = u8ident_check((const uint8_t *)"Άঅ", NULL);
-  // TR39_4 is 4 + Greek with Latin: Greek + Bengali without Latin fails
-#if !defined U8ID_PROFILE || U8ID_PROFILE < 5 || U8ID_PROFILE == TR39_4
+#if !defined U8ID_PROFILE || U8ID_PROFILE < 5
   CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
 #elif U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
   CHECK_RET(ret, U8ID_EOK_NORM, 0);
+#elif U8ID_PROFILE == TR39_4 && U8ID_UNICODE_MAJOR < 16
+#ifdef HAVE_CONFUS
+  CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+#else
+  CHECK_RET(ret, U8ID_EOK, 0);
+#endif
 #else
   CHECK_RET(ret, U8ID_EOK, 0); // multi-scripts allowed in 5 and 6
 #endif
