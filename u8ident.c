@@ -280,6 +280,45 @@ U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
 }
 #endif /* U8ID_TR31 == 3 */
 
+/* Latin is about to be added to a context which already has other scripts.
+   Apply the same mixed-script rules as when adding those scripts after
+   Latin, so that the result does not depend on the order of the scripts
+   ("xаbc" vs "аbcx"). Only reached with profiles 2, 3, 4 and TR39_4.
+   GREEK_CONFUS_CP is a Greek codepoint confusable with Latin seen before. */
+static enum u8id_errors u8ident_check_latin_after(const struct ctx_t *ctx,
+                                                  uint32_t greek_confus_cp) {
+  const uint8_t *u8p = (ctx->count > 8) ? ctx->u8p : ctx->scr8;
+  int other = 0;
+  for (int i = 0; i < ctx->count; i++) {
+    switch (u8p[i]) {
+    case SC_Bopomofo:
+    case SC_Han:
+    case SC_Hiragana:
+    case SC_Katakana:
+      // allowed CJK combinations with Latin
+      if (s_u8id_profile == U8ID_PROFILE_2)
+        return U8ID_ERR_SCRIPTS;
+      break;
+    case SC_Cyrillic:
+      return U8ID_ERR_SCRIPTS;
+    case SC_Greek:
+      if (s_u8id_profile != U8ID_PROFILE_TR39_4)
+        return U8ID_ERR_SCRIPTS;
+      if (greek_confus_cp)
+        return U8ID_ERR_CONFUS;
+      other++;
+      break;
+    default:
+      if (s_u8id_profile == U8ID_PROFILE_2 ||
+          s_u8id_profile == U8ID_PROFILE_3)
+        return U8ID_ERR_SCRIPTS;
+      other++;
+    }
+  }
+  // Latin with not more than one other
+  return other > 1 ? U8ID_ERR_SCRIPTS : U8ID_EOK;
+}
+
 /* Two variants to check if this identifier is valid. The second avoids
    a strlen call.
 */
@@ -308,7 +347,7 @@ static enum u8id_errors u8ident_check_buf_impl(const char *buf, const int bufsz,
                  "Invalid tr31_funcs[] size");
 #  endif
 #endif
-  uint32_t prev_cp = 0, base_cp = 0;
+  uint32_t prev_cp = 0, base_cp = 0, greek_confus_cp = 0;
   int seq_mn = 0;
   uint32_t cp = dec_utf8(&s);
 
@@ -500,9 +539,17 @@ static enum u8id_errors u8ident_check_buf_impl(const char *buf, const int bufsz,
       goto ok;
 #endif
 
-    // ignore Latin. This is compatible with everything
+    // Latin is compatible with most, but check the scripts seen before.
     if (likely(scr == SC_Latin)) {
       if (!u8ident_has_script_ctx(scr, ctx)) {
+        if (ctx->count) {
+          const enum u8id_errors err =
+              u8ident_check_latin_after(ctx, greek_confus_cp);
+          if (unlikely(err != U8ID_EOK)) {
+            ctx->last_cp = err == U8ID_ERR_CONFUS ? greek_confus_cp : cp;
+            return err;
+          }
+        }
         has_latin = true;
         u8ident_add_script_ctx(scr, ctx);
       }
@@ -510,6 +557,13 @@ static enum u8id_errors u8ident_check_buf_impl(const char *buf, const int bufsz,
       goto next;
     }
 
+#ifdef HAVE_CONFUS
+    // remember a Latin confusable Greek for a later Latin
+    if (scr == SC_Greek && !has_latin && !greek_confus_cp &&
+        s_u8id_profile == U8ID_PROFILE_TR39_4 &&
+        u8ident_is_greek_latin_confus(cp))
+      greek_confus_cp = cp;
+#endif
     // if not already have it, add it. EXCLUDED_SCRIPT must already exist
     if (!is_new && !(scr == SC_Common || scr == SC_Inherited))
       is_new = !u8ident_has_script_ctx(scr, ctx);
@@ -578,6 +632,11 @@ static enum u8id_errors u8ident_check_buf_impl(const char *buf, const int bufsz,
             }
 #endif
             goto ok;
+          }
+          // any other Recommended script only together with Latin
+          if (!has_latin) {
+            ctx->last_cp = cp;
+            return U8ID_ERR_SCRIPTS;
           }
         }
 #endif
