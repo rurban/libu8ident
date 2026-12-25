@@ -49,9 +49,7 @@ char tmp_stack[128];
 #if !defined U8ID_NORM || U8ID_NORM == NFKC || U8ID_NORM == NFKD
 #  include "un8ifcpt.h" /* for NFKD/NFKC Compat. Decomposition. */
 #endif
-#if !defined U8ID_NORM || U8ID_NORM != FCD
-#  include "un8ifcmb.h" /* for reorder Canonical_Combining_Class_Values */
-#endif
+#include "un8ifcmb.h" /* for reorder Canonical_Combining_Class_Values */
 #if !defined U8ID_NORM || U8ID_NORM == NFKC || U8ID_NORM == NFC ||             \
     U8ID_NORM == FCC
 #  include "un8ifexc.h" /* for NFC Composite exclusions */
@@ -573,8 +571,6 @@ done:
   }
 }
 
-#if !defined U8ID_NORM || U8ID_NORM != FCD
-
 /* canonical ordering of combining characters (c.c.). */
 typedef struct {
   uint8_t cc;  /* combining class */
@@ -682,7 +678,143 @@ static int u8id_reorder_s(unsigned char *restrict dest, long dmax,
   // memset(dest, 0, dmax); // clear the slack?
   return 0;
 }
-#endif // != FCD
+
+#if !defined U8ID_NORM || U8ID_NORM == FCD
+/* The lead and trail canonical combining class of cp: the ccc of the first
+   and the last codepoint of its canonical decomposition. */
+static void _fcd_cc(const uint32_t cp, uint8_t *lccc, uint8_t *tccc) {
+  char buf[32];
+  char *p = buf;
+  const char *e;
+  uint32_t c;
+  int l;
+  if (Hangul_IsS(cp) || (l = _decomp_canonical_s(buf, sizeof(buf), cp)) <= 0) {
+    *lccc = *tccc = _combin_class(cp);
+    return;
+  }
+  e = buf + l;
+  c = dec_utf8(&p);
+  *lccc = _combin_class(c);
+  while (p < e)
+    c = dec_utf8(&p);
+  *tccc = _combin_class(c);
+}
+
+/**
+ * @def u8id_fcd_s(dest,dmax,src,srclen)
+ *    Converts the UTF-8 string to FCD ("Fast C or D", UTN #5), the
+ *    canonically equivalent string in which the canonical decompositions
+ *    of all codepoints are canonically ordered: for every codepoint
+ *    with a lead ccc != 0, the trail ccc of the previous codepoint must be
+ *    <= its lead ccc.
+ *    Text already in FCD, as all NFC and NFD text, is copied unchanged.
+ *    Only segments violating this, starting at a codepoint with lead ccc 0
+ *    up to the next one, are decomposed and reordered, i.e. converted to
+ *    NFD. The conversion stops at the first null or after srclen bytes.
+ */
+static int u8id_fcd_s(char *restrict dest, size_t dmax,
+                      const char *restrict src, const size_t srclen) {
+  char *p = (char *)src;
+  const char *e = src + srclen;
+  char scratch[128];
+  char *dec = NULL;
+
+  while (p < e && *p) {
+    const char *seg = p;
+    uint8_t lccc, tccc, prev_tccc;
+    bool isfcd = true;
+    size_t seglen, declen;
+    uint32_t cp = dec_utf8(&p);
+    if (unlikely(!cp || cp > _UNICODE_MAX))
+      goto ilseq;
+    _fcd_cc(cp, &lccc, &prev_tccc);
+    // the segment extends over all following codepoints with lead ccc != 0
+    while (p < e && *p) {
+      char *q = p;
+      cp = dec_utf8(&q);
+      if (unlikely(!cp || cp > _UNICODE_MAX))
+        goto ilseq;
+      _fcd_cc(cp, &lccc, &tccc);
+      if (lccc == 0)
+        break;
+      if (lccc < prev_tccc)
+        isfcd = false;
+      prev_tccc = tccc;
+      p = q;
+    }
+    seglen = (size_t)(p - seg);
+    if (isfcd) {
+      if (unlikely(seglen + 1 > dmax))
+        goto nospace;
+      memcpy(dest, seg, seglen);
+      dest += seglen;
+      dmax -= seglen;
+      continue;
+    }
+    // decompose the segment, at most 4x longer, then reorder it into dest
+    char *d = scratch;
+    if (seglen * 4 + 1 > sizeof(scratch)) {
+      d = dec = (char *)realloc(dec, seglen * 4 + 1);
+      if (!d)
+        return ERR_NOSPACE;
+    }
+    declen = 0;
+    for (char *s = (char *)seg; s < p;) {
+      const char *c0 = s;
+      int c;
+      cp = dec_utf8(&s);
+      c = _decomp_s(&d[declen], seglen * 4 + 1 - declen, cp, false);
+      if (c > 0)
+        declen += c;
+      else if (c == 0) {
+        memcpy(&d[declen], c0, s - c0);
+        declen += s - c0;
+      } else {
+        free(dec);
+        return c;
+      }
+    }
+    // reordering keeps the length
+    if (unlikely(declen + 1 > dmax))
+      goto nospace;
+    u8id_reorder_s((unsigned char *)dest, dmax, d, declen);
+    dest += declen;
+    dmax -= declen;
+  }
+  free(dec);
+  *dest = 0;
+  return EOK;
+nospace:
+  free(dec);
+  return ERR_NOSPACE;
+ilseq:
+  free(dec);
+  return ERR_ILSEQ;
+}
+
+/* Returns a freshly allocated FCD string */
+static char *_fcd_normalize(const char *src, const int srcsz) {
+  size_t dmax = (size_t)srcsz + 1;
+  char *dest = NULL;
+  int err;
+  do {
+    char *d;
+    dmax *= 2;
+    d = (char *)realloc(dest, dmax);
+    if (!d) {
+      free(dest);
+      return NULL;
+    }
+    dest = d;
+    err = u8id_fcd_s(dest, dmax, src, srcsz);
+  } while (err == ERR_NOSPACE);
+  if (err) {
+    free(dest);
+    return NULL;
+  }
+  return dest;
+}
+#endif // FCD
 
 #if !defined U8ID_NORM ||                                                      \
     !(U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD)
@@ -885,13 +1017,18 @@ static int u8id_compose_s(char *restrict dest, long dmax,
 GCC_DIAG_IGNORE(-Wreturn-local-addr)
 // clang-format on
 U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
-#if !defined U8ID_NORM || U8ID_NORM != FCD
+#if defined U8ID_NORM && U8ID_NORM == FCD
+  return _fcd_normalize(src, srcsz);
+#else
   char *tmp_ptr;
   char *tmp = NULL;
   size_t tmp_size;
-#endif
   const enum u8id_norm mode = u8ident_norm();
   const bool iscompat = (mode == U8ID_NFKC || mode == U8ID_NFKD);
+#  ifndef U8ID_NORM
+  if (mode == U8ID_FCD)
+    return _fcd_normalize(src, srcsz);
+#  endif
 
   size_t dmax = srcsz;
   char *dest = NULL;
@@ -910,14 +1047,7 @@ U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
     free(dest);
     return NULL;
   }
-#if !defined U8ID_NORM || (U8ID_NORM != FCD)
-  if (mode == U8ID_FCD)
-#else
-  if (1)
-#endif
-    return dest;
 
-#if !defined U8ID_NORM || (U8ID_NORM != FCD)
   /* temp. scratch space, on stack or heap */
   if (destlen + 2 < 128) {
     tmp_ptr = tmp_stack;
@@ -965,8 +1095,8 @@ U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
     return NULL;
   }
 #  endif // !(NFD or NFKD)
-#endif   // !FCD
   return dest;
+#endif   // !FCD
 }
 
 /* Bound on the static buffers used by u8ident_normalize_static(). Large
@@ -997,6 +1127,10 @@ U8ID_EXTERN const char *u8ident_normalize_static(const char *src, int srcsz) {
   const bool iscompat = (mode == U8ID_NFKC || mode == U8ID_NFKD);
   size_t destlen;
   int err;
+  (void)mode;
+  (void)iscompat;
+  (void)destlen;
+  (void)err;
 
   // u8id_decompose_s/u8id_compose_s reject any dmax exceeding
   // u8ident_maxlength() (default 1024), so cap our fixed buffer use
@@ -1008,19 +1142,19 @@ U8ID_EXTERN const char *u8ident_normalize_static(const char *src, int srcsz) {
   if (srcsz < 0 || (size_t)srcsz >= dmax)
     return NULL; // too large for the static buffer / current maxlength
 
+#if !defined U8ID_NORM || U8ID_NORM == FCD
+#  ifndef U8ID_NORM
+  if (mode == U8ID_FCD)
+#  endif
+    return u8id_fcd_s(s_dest, dmax, src, srcsz) ? NULL : s_dest;
+#endif
+
+#if !defined U8ID_NORM || (U8ID_NORM != FCD)
   memset(s_dest, 0, sizeof(s_dest));
   err = u8id_decompose_s(s_dest, dmax, (char *)src, &destlen, iscompat);
   if (err)
     return NULL;
 
-#if !defined U8ID_NORM || (U8ID_NORM != FCD)
-  if (mode == U8ID_FCD)
-#else
-  if (1)
-#endif
-    return s_dest;
-
-#if !defined U8ID_NORM || (U8ID_NORM != FCD)
   memset(s_tmp, 0, sizeof(s_tmp));
   err = u8id_reorder_s((unsigned char *)s_tmp, sizeof(s_tmp), s_dest, destlen);
   if (err)

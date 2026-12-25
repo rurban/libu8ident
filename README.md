@@ -306,7 +306,7 @@ cmake `-DHAVE_CONFUS=ON` options.
   be changed later at run-time.
 
 - `--with-norm=NFC,NFD,NFKC,NFKD,FCC,FCD`. Default: empty
-  (select at run-time, NFC is the default). FCC and FCD are broken still.
+  (select at run-time, NFC is the default).
 
   This hardcodes a normalization method, which cannot be changed later
   at run-time.
@@ -327,8 +327,8 @@ all tr39 profiles, all tr31 xid checks and branches at run-time.
 
 e.g codesizes for u8idnorm.o with -Os
 
-    amd64-gcc:   NFKC 217K, NFC+FCC 182K, NFD 113K, NFD 78K, FCD 52K
-    amd64-clang: NFKC 218K, NFC+FCC 183K, NFD 114K, NFD 78K, FCD 52K
+    amd64-gcc:   NFKC 217K, NFC+FCC 182K, NFD 113K, NFD 78K, FCD 77K
+    amd64-clang: NFKC 218K, NFC+FCC 183K, NFD 114K, NFD 78K, FCD 77K
 
 default: 365K with -g on amd64-gcc
 
@@ -732,7 +732,11 @@ planes are needed. Some rare overlong entries (296 codepoints with >
 5 byte of UTF-8) are searched in an extra list to keep static memory
 usage low, contrary to most other unicode libs.
 
-We don't support the normalization variants FCC nor FCD yet.
+The normalization variants FCC and FCD are supported as defined in
+[UTN #5](https://www.unicode.org/notes/tn5/). FCC is NFC with only
+contiguous compositions. FCD is not a unique form: text which is already
+FCD, as all NFC and NFD text, is kept unchanged, and only the segments
+violating it are converted to NFD, as with ICU.
 
 The character to script lookup is done with a sorted list of ranges,
 for less space. This is also generated from the current UCD. The
@@ -787,8 +791,6 @@ GPL-2.0 or later. See the LICENSE file.
   E.g. if someone wants to allow the Technical idtype, as TR39.
   Then you have to use `u8ident_get_idtypes ()` by yourself, and it is
   not exported (ie. unusable from the shared library)
-
-- **FCD**: This normalization is broken.
 
 - **gperf** for integer keys: Check perfect hash performance for some
   sparse tables, such as i.e. confusables. See my gperf intkeys branch on

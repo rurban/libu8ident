@@ -299,10 +299,8 @@ static void testnorm(const char *name, const struct norms_t *testids) {
     if (sign(strcmp(p->id, norm)) != sign(p->result))
       printf("%s[%ld]: %s [%s] => %d\n", name, (long)(p - testids), p->id,
              xstr(p->id), strcmp(p->id, norm));
-    if (strcmp(name, "FCD")) {
-      assert(strcmp(norm, p->norm) == 0);
-      assert(sign(strcmp(p->id, norm)) == sign(p->result));
-    }
+    assert(strcmp(norm, p->norm) == 0);
+    assert(sign(strcmp(p->id, norm)) == sign(p->result));
     free(norm);
   }
   // every code point, alone and before two non-composing marks: no crash,
@@ -334,11 +332,9 @@ static void testnorm(const char *name, const struct norms_t *testids) {
       assert(norm);
       norm2 = u8ident_normalize(norm, strlen(norm));
       assert(norm2);
-      if (strcmp(name, "FCD") && strcmp(name, "FCC")) {
-        if (strcmp(norm, norm2) != 0)
-          printf("%s U+%04X: [%s] not stable\n", name, cp, xstr(norm));
-        assert(strcmp(norm, norm2) == 0);
-      }
+      if (strcmp(norm, norm2) != 0)
+        printf("%s U+%04X: [%s] not stable\n", name, cp, xstr(norm));
+      assert(strcmp(norm, norm2) == 0);
       free(norm);
       free(norm2);
     }
@@ -488,6 +484,12 @@ void test_norm_fcc(void) {
     {"\xe1\x84\x80\xe1\x85\xa1", "\xea\xb0\x80", -1}, // jamos => U+AC00
     {"\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", "\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", 0}, // U+AC01 U+10FFFF
     {"q\xcc\x81" "b", "q\xcc\x81" "b", 0}, // pending non-composing mark
+    // only contiguous compositions: U+316 does not compose with a, and
+    // blocks U+301 (NFC: á U+316)
+    {"a\xcc\x96\xcc\x81", "a\xcc\x96\xcc\x81", 0},
+    {"\xc3\xa1\xcc\x96", "a\xcc\x96\xcc\x81", 1},
+    // contiguous after reordering: a U+301 U+323 => ạ U+301
+    {"a\xcc\x81\xcc\xa3", "\xe1\xba\xa1\xcc\x81", -1},
     {NULL, NULL, 0},
       // clang-format on
   };
@@ -574,8 +576,13 @@ void test_norm_fcd(void) {
     {"\xe1\xbe\x87", "\xe1\xbe\x87", 0},       // U+1f87
     {"\xce\xb1\xcc\x94\xcd\x82\xcd\x85", "\xce\xb1\xcc\x94\xcd\x82\xcd\x85", 0},   // U+1f87
     {"\xc7\x85\xc5\x80", "\xc7\x85\xc5\x80", 0}, // ǅŀ
-    {"\xea\xb0\x80", "\xe1\x84\x80\xe1\x85\xa1", 1}, // Hangul U+AC00 => 2 jamos
-    {"\xea\xb0\x81", "\xe1\x84\x80\xe1\x85\xa1\xe1\x86\xa8", 1}, // U+AC01 => 3 jamos
+    {"\xea\xb0\x80", "\xea\xb0\x80", 0},         // Hangul U+AC00 stays
+    {"\xea\xb0\x81\xcc\x81", "\xea\xb0\x81\xcc\x81", 0}, // U+AC01 U+301 stays
+    // not FCD: only the offending segment is decomposed and reordered
+    {"a\xcc\x81\xcc\xa3" "b", "a\xcc\xa3\xcc\x81" "b", -1}, // a U+301 U+323
+    {"Caf\xc3\xa9\xcc\xa3", "Cafe\xcc\xa3\xcc\x81", 1},     // é U+323
+    {"\xc3\xa9\xe1\xbe\x87\xcc\xa3",                         // é ᾇ U+323
+     "\xc3\xa9\xce\xb1\xcc\xa3\xcc\x94\xcd\x82\xcd\x85", 1},
     {NULL, NULL, 0},
       // clang-format on
   };
@@ -647,7 +654,7 @@ void test_mixed_scripts(int xid_check) {
 #if !defined U8ID_PROFILE || U8ID_PROFILE < 5
   CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0); // c26 allows greek
 #elif !defined U8ID_NORM || U8ID_NORM == NFKC || U8ID_NORM == NFC ||           \
-    U8ID_NORM == FCC
+    U8ID_NORM == FCC || U8ID_NORM == FCD
   CHECK_RET(ret, U8ID_EOK, 0);
 #else
   CHECK_RET(ret, U8ID_EOK_NORM, 0); // U+386
@@ -721,7 +728,7 @@ void test_mixed_scripts(int xid_check) {
 #  if !defined U8ID_PROFILE || U8ID_PROFILE < 5 || U8ID_PROFILE == TR39_4
   CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
 #  elif !defined U8ID_NORM || U8ID_NORM == NFKC || U8ID_NORM == NFC ||         \
-      U8ID_NORM == FCC
+      U8ID_NORM == FCC || U8ID_NORM == FCD
   CHECK_RET(ret, U8ID_EOK, 0);
 #  else
   CHECK_RET(ret, U8ID_EOK_NORM, 0);
@@ -745,7 +752,7 @@ void test_mixed_scripts(int xid_check) {
 #  if !defined U8ID_PROFILE || U8ID_PROFILE < 5 || U8ID_PROFILE == TR39_4
   CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
 #  elif !defined U8ID_NORM || U8ID_NORM == NFKC || U8ID_NORM == NFC ||         \
-      U8ID_NORM == FCC
+      U8ID_NORM == FCC || U8ID_NORM == FCD
   CHECK_RET(ret, U8ID_EOK, 0);
 #  else
   CHECK_RET(ret, U8ID_EOK_NORM, 0);
@@ -759,7 +766,7 @@ void test_mixed_scripts(int xid_check) {
   // TR39_4 is 4 + Greek with Latin: Greek + Bengali without Latin fails
 #if !defined U8ID_PROFILE || U8ID_PROFILE < 5 || U8ID_PROFILE == TR39_4
   CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
-#elif U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
+#elif U8ID_NORM == NFD || U8ID_NORM == NFKD
   CHECK_RET(ret, U8ID_EOK_NORM, 0);
 #else
   CHECK_RET(ret, U8ID_EOK, 0); // multi-scripts allowed in 5 and 6
@@ -776,7 +783,7 @@ void test_mixed_scripts_with_ctx(void) {
   int ctx = u8ident_new_ctx(); // new ctx 1 (no Latin)
   // U+37B Greek confusable, but not Allowed anymore. Replaced by U+386
   int ret = u8ident_check((const uint8_t *)"Ά", NULL);
-#if U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
+#if U8ID_NORM == NFD || U8ID_NORM == NFKD
   CHECK_RET(ret, U8ID_EOK_NORM, ctx);
 #else
   CHECK_RET(ret, U8ID_EOK, ctx); // Greek alone
@@ -790,7 +797,7 @@ void test_mixed_scripts_with_ctx(void) {
   // U+45D, replaced by U+45C
   ret = u8ident_check((const uint8_t *)"ќ", NULL); // Cyrillic alone
   // NFD to U+438,U+300 (d0b8cc800a)
-#if U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
+#if U8ID_NORM == NFD || U8ID_NORM == NFKD
   CHECK_RET(ret, U8ID_EOK_NORM, ctx);
 #else
   CHECK_RET(ret, U8ID_EOK, ctx);
@@ -802,7 +809,7 @@ void test_mixed_scripts_with_ctx(void) {
   // TR39_4 allows Greek (not confusable)
 #if !defined U8ID_PROFILE || U8ID_PROFILE < 5
   CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0); // Latin + Greek disallowed in 2-4
-#elif U8ID_NORM == NFKD || U8ID_NORM == NFD || U8ID_NORM == FCD
+#elif U8ID_NORM == NFKD || U8ID_NORM == NFD
   CHECK_RET(ret, U8ID_EOK_NORM, 0);
 #else
   CHECK_RET(ret, U8ID_EOK, 0); // Latin + Greek
@@ -825,7 +832,7 @@ void test_mixed_scripts_with_ctx(void) {
   ctx = u8ident_new_ctx(); // new ctx
   // check legal and illegal 0x30FC runs. KATAKANA-HIRAGANA PROLONGED SOUND MARK
   ret = u8ident_check((const uint8_t *)"\u30fa\u30fc", NULL);
-#if U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
+#if U8ID_NORM == NFD || U8ID_NORM == NFKD
   CHECK_RET(ret, U8ID_EOK_NORM, ctx);
 #else
   CHECK_RET(ret, U8ID_EOK, ctx);
@@ -863,7 +870,7 @@ void test_mixed_scripts_with_ctx(void) {
   if (tr31 == U8ID_TR31_TR39 && !is_profile_6())
     CHECK_RET(ret, U8ID_ERR_XID, 0);
   else {
-#if U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
+#if U8ID_NORM == NFD || U8ID_NORM == NFKD
     CHECK_RET(ret, U8ID_EOK_NORM, 0);
 #else
     CHECK_RET(ret, U8ID_EOK, 0);
@@ -962,7 +969,7 @@ void test_combine() {
   // "\xd8\xa3\xd8\xad\xd8\xb1\xd8\xa7\xd8\xb1\xd9\x8b\xd8\xa7" from
   // texts/arabic-1.txt
   ret = u8ident_check((const uint8_t *)"أحرارًا", NULL);
-#if U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
+#if U8ID_NORM == NFD || U8ID_NORM == NFKD
   CHECK_RET(ret, U8ID_EOK_NORM, 0);
 #else
   CHECK_RET(ret, U8ID_EOK, 0);
@@ -1528,10 +1535,8 @@ int main(int argc, char **argv) {
   }
 #endif
 
-#if U8ID_NORM != FCD && U8ID_NORM != FCC
   test_mixed_scripts_with_ctx();
   test_combine();
-#endif
 
   if (scx || argc == 1) {
     test_scx_singles();
