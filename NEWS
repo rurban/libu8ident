@@ -1,6 +1,29 @@
 libu8ident NEWS -- history of user-visible changes.  -*-indented-text-*-
 Copyright (C) 2022, 2026 Reini Urban
 
+libu8ident 0.6 - 2026-12-25
+
+Fix NFD/NFKD of Hangul syllables: the jamos overwrote each other and
+  the wrong length was returned.
+Fix NFC/NFKC/FCC with uncomposed marks pending after a starter, which
+  were copied as raw bytes instead of UTF-8.
+Fix the never decomposed U+037E (NFD, NFC) and U+FF01 (NFKD, NFKC).
+Check the room for the terminating NUL in the decompositions.
+Fix FCD, which was just a decomposition without canonical reordering.
+  It now follows UTN #5: FCD text, as all NFC and NFD text, stays
+  unchanged, only non-FCD segments are converted to NFD. So with FCD
+  e.g. "Café" is not changed anymore (U8ID_EOK instead of U8ID_EOK_NORM).
+FCC is verified to follow UTN #5, and is no longer documented as broken.
+Complete the update to Unicode 18: the scripts, general categories,
+  marks, identifier types and confusables tables were still partly
+  from Unicode 17. Adds the new Unicode 18 scripts, letters and marks.
+Confusables: Unicode 18 dropped the precomposed letters from
+  confusables.txt. They are derived again from their decomposition,
+  now consistently, e.g. Ǎ -> Ă, but also Č -> C̆, Š, Ž, Ő, Ģ.
+  Identifiers with these warn or fail with U8ID_WARN_CONFUSABLE or
+  U8ID_ERROR_CONFUSABLE.
+Add make TODO, and install the TODO file with the docs.
+
 libu8ident 0.5.2 - 2026-12-20
 
 Fix order-dependent mixed-script checks: Latin after another script

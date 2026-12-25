@@ -9,6 +9,8 @@ hdr_def() {
         "$ROOT/include/u8ident.h"
 }
 hdr="$(hdr_def MAJOR).$(hdr_def MINOR).$(hdr_def PATCH)"
+# a X.Y release is X.Y.0 in the header
+case "$news" in *.*.*) ;; *) news_hdr="$news.0" ;; esac
 man=$(sed -n 's/^\.TH U8IDLINT "1" "[^"]*" "u8idlint \([^"]*\)".*/\1/p' \
           "$ROOT/u8idlint.1")
 
@@ -17,7 +19,7 @@ if [ -z "$news" ]; then
     echo "NEWS: no 'libu8ident X.Y.Z - DATE' entry"
     rc=1
 fi
-if [ "$hdr" != "$news" ]; then
+if [ "$hdr" != "${news_hdr:-$news}" ]; then
     echo "include/u8ident.h U8IDENT_VERSION $hdr != NEWS $news"
     rc=1
 fi

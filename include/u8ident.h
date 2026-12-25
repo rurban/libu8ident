@@ -9,8 +9,8 @@
 #include <stdbool.h>
 
 #define U8IDENT_VERSION_MAJOR 0
-#define U8IDENT_VERSION_MINOR 5
-#define U8IDENT_VERSION_PATCH 2
+#define U8IDENT_VERSION_MINOR 6
+#define U8IDENT_VERSION_PATCH 0
 #define U8IDENT_UNICODE_VERSION 18
 
 enum u8id_norm {
