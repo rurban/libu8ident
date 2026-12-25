@@ -1,7 +1,7 @@
 libu8ident NEWS -- history of user-visible changes.  -*-indented-text-*-
 Copyright (C) 2022, 2026 Reini Urban
 
-libu8ident 0.7 - 2026-12-25
+libu8ident 0.7 - 2026-12-26
 
 Contexts are now a set, not a stack: u8ident_set_ctx and u8ident_free_ctx
   only touch the given context, new contexts are always empty, and
