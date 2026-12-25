@@ -67,6 +67,8 @@ print $H <<'EOF';
 
 #include <stdint.h>
 
+#ifndef U8ID_GC_ENUM
+#define U8ID_GC_ENUM
 enum u8id_gc {
 EOF
 my @GCs = sort keys %GC;
@@ -79,6 +81,7 @@ printf $H "  GC_V, // is varying, eg L or S. (for unitr39.h only),\n";
 printf $H "  GC_INVALID,\n";
 printf $H <<'EOF', scalar(@GCs) + 3;
 };
+#endif /* U8ID_GC_ENUM */
 
 #ifdef EXTERN_SCRIPTS
 extern const char *const u8id_gc_names[%u];

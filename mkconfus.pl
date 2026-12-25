@@ -64,6 +64,38 @@ while (<$CONF>) {
   }
 }
 close $CONF;
+
+# Since Unicode 18 confusables.txt omits sources with a canonical
+# decomposition, as the skeleton is computed on NFD. But we check single
+# NFC codepoints, so re-add all NFC-stable precomposed codepoints with a
+# confusable in their NFD, e.g. U+1CD Ǎ = A + U+30C -> A + U+306 = Ă,
+# or Č = C + U+30C -> C + U+306.
+my (%canon, %nfc_no, %src);
+$src{$_->[0]} = $_ for @CONF;
+open my $UCD, "<", "UnicodeData.txt" or die "UnicodeData.txt $!";
+while (<$UCD>) {
+  my @f = split /;/;
+  $canon{hex $f[0]} = [map { hex } split ' ', $f[5]]
+    if $f[5] ne '' && $f[5] !~ /^</;
+}
+close $UCD;
+open my $DNP, "<", "DerivedNormalizationProps.txt"
+  or die "DerivedNormalizationProps.txt $!";
+while (<$DNP>) {
+  next unless /^([0-9A-F]{4,5})(?:\.\.([0-9A-F]{4,5}))?\s+; NFC_QC; N/;
+  $nfc_no{$_} = 1 for hex($1) .. hex($2 // $1);
+}
+close $DNP;
+my %listed = %src;
+delete $src{$_->[0]} for grep { $_->[-1] eq "//" } @CONF;
+sub nfd_cps { my $cp = shift; $canon{$cp} ? map { nfd_cps($_) } @{$canon{$cp}} : $cp }
+for my $cp (sort { $a <=> $b } keys %canon) {
+  next if $listed{$cp} || $nfc_no{$cp};
+  my @nfd = nfd_cps($cp);
+  next unless grep { $src{$_} } @nfd;
+  my @skel = map { $src{$_} ? @{$src{$_}}[1 .. $#{$src{$_}}] : $_ } @nfd;
+  push @CONF, [$cp, map { ord } split //, NFC(join '', map { chr } @skel)];
+}
 @CONF = sort {$a->[0] <=> $b->[0]} @CONF;
 printf "%u confusables\n", scalar @CONF;
 

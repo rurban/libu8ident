@@ -152,6 +152,8 @@ const uint32_t greek_confus_list[] = {
     0x037F, // ( Ϳ → J ) GREEK CAPITAL LETTER YOT → LATIN CAPITAL LETTER J
     0x0391, // ( Α → A ) GREEK CAPITAL LETTER ALPHA → LATIN CAPITAL LETTER A
     0x0392, // ( Β → B ) GREEK CAPITAL LETTER BETA → LATIN CAPITAL LETTER B
+    0x0393, // ( ꟢ → Γ ) LATIN CAPITAL LETTER R WITH LONG LEG → GREEK CAPITAL
+            // LETTER GAMMA
     0x0395, // ( Ε → E ) GREEK CAPITAL LETTER EPSILON → LATIN CAPITAL LETTER E
     0x0396, // ( Ζ → Z ) GREEK CAPITAL LETTER ZETA → LATIN CAPITAL LETTER Z
     0x0397, // ( Η → H ) GREEK CAPITAL LETTER ETA → LATIN CAPITAL LETTER H
@@ -172,8 +174,7 @@ const uint32_t greek_confus_list[] = {
     0x03B3, // ( γ → y ) GREEK SMALL LETTER GAMMA → LATIN SMALL LETTER Y
     0x03B4, // ( δ → ẟ ) GREEK SMALL LETTER DELTA → LATIN SMALL LETTER DELTA
     0x03BA, // ( κ → ĸ ) GREEK SMALL LETTER KAPPA → LATIN SMALL LETTER KRA
-    0x03BB, // ( ꟛ → λ ) LATIN SMALL LETTER LAMBDA → GREEK SMALL LETTER
-            // LAMDA
+    0x03BB, // ( ꟛ → λ ) LATIN SMALL LETTER LAMBDA → GREEK SMALL LETTER LAMDA
     0x03BF, // ( ο → o ) GREEK SMALL LETTER OMICRON → LATIN SMALL LETTER O
     0x03C1, // ( ρ → p ) GREEK SMALL LETTER RHO → LATIN SMALL LETTER P
     0x03C4, // ( τ → ᴛ ) GREEK SMALL LETTER TAU → LATIN LETTER SMALL CAPITAL T
@@ -205,9 +206,19 @@ const uint32_t greek_confus_list[] = {
             // TURNED V
     0x1D29, // ( ᴩ → ᴘ ) GREEK LETTER SMALL CAPITAL RHO → LATIN LETTER SMALL
             // CAPITAL P
-    0x1FBE, // ( ι → i ) GREEK PROSGEGRAMMENI → LATIN SMALL LETTER I
     0x2129, // ( ℩ → ɿ ) TURNED GREEK SMALL LETTER IOTA → LATIN SMALL LETTER
             // REVERSED R WITH FISHHOOK
+    0x33C0, // ( ㏀ → kΩ ) SQUARE K OHM → LATIN SMALL LETTER K, GREEK CAPITAL
+            // LETTER OMEGA
+    0x33C1, // ( ㏁ → MΩ ) SQUARE M OHM → LATIN CAPITAL LETTER M, GREEK CAPITAL
+            // LETTER OMEGA
+    0x1017E, // ( 𐅾 → f ) GREEK THREE OBOLS SIGN → LATIN SMALL LETTER F
+    0x10182, // ( 𐆂 → Ꝃ ) GREEK KYATHOS BASE SIGN → LATIN CAPITAL LETTER K WITH
+             // DIAGONAL STROKE
+    0x1018B, // ( 𐆋 → d ) GREEK ONE QUARTER SIGN → LATIN SMALL LETTER D
+    0x1D207, // ( 𝈇 → b ) GREEK VOCAL NOTATION SYMBOL-8 → LATIN SMALL LETTER B
+    0x1D20C, // ( 𝈌 → W ) GREEK VOCAL NOTATION SYMBOL-13 → LATIN CAPITAL LETTER
+             // W
     0x1D20D, // ( 𝈍 → V ) GREEK VOCAL NOTATION SYMBOL-14 → LATIN CAPITAL LETTER
              // V
     0x1D213, // ( 𝈓 → F ) GREEK VOCAL NOTATION SYMBOL-20 → LATIN CAPITAL LETTER
@@ -220,6 +231,8 @@ const uint32_t greek_confus_list[] = {
              // O, COMBINING SHORT STROKE OVERLAY
     0x1D221, // ( 𝈡 → Ɛ ) GREEK INSTRUMENTAL NOTATION SYMBOL-7 → LATIN CAPITAL
              // LETTER OPEN E
+    0x1D228, // ( 𝈨 → Ǝ ) GREEK INSTRUMENTAL NOTATION SYMBOL-18 → LATIN CAPITAL
+             // LETTER REVERSED E
     0x1D22A, // ( 𝈪 → L ) GREEK INSTRUMENTAL NOTATION SYMBOL-23 → LATIN CAPITAL
              // LETTER L
     0x1D230, // ( 𝈰 → ꟻ ) GREEK INSTRUMENTAL NOTATION SYMBOL-30 → LATIN
@@ -263,7 +276,7 @@ const struct sc nonxid_script_list[] = {
     {0x0485, 0x0486, 1},	// Inherited (Technical Obsolete)
     {0x0487, 0x052F, 7},	// Cyrillic (Technical Obsolete)
     {0x0531, 0x058F, 4},	// Armenian
-    {0x0591, 0x05F4, 16},	// Hebrew (Uncommon_Use)
+    {0x0591, 0x05F4, 16},	// Hebrew
     {0x0600, 0x0604, 3},	// Arabic (Not_XID)
     {0x0605, 0x0605, 0},	// Common (Not_XID)
     {0x0606, 0x060B, 3},	// Arabic (Not_XID)
@@ -281,13 +294,13 @@ const struct sc nonxid_script_list[] = {
     {0x0671, 0x06DC, 3},	// Arabic
     {0x06DD, 0x06DD, 0},	// Common (Not_XID)
     {0x06DE, 0x06FF, 3},	// Arabic (Not_XID)
-    {0x0700, 0x074F, 166},	// Syriac (Limited_Use Not_XID)
+    {0x0700, 0x074F, 169},	// Syriac (Limited_Use Not_XID)
     {0x0750, 0x077F, 3},	// Arabic (Uncommon_Use)
     {0x0780, 0x07B1, 28},	// Thaana
-    {0x07C0, 0x07FF, 159},	// Nko (Limited_Use)
-    {0x0800, 0x083E, 114},	// Samaritan (Exclusion)
-    {0x0840, 0x085E, 154},	// Mandaic (Limited_Use)
-    {0x0860, 0x086A, 166},	// Syriac (Limited_Use)
+    {0x07C0, 0x07FF, 162},	// Nko (Limited_Use)
+    {0x0800, 0x083E, 116},	// Samaritan (Exclusion)
+    {0x0840, 0x085E, 157},	// Mandaic (Limited_Use)
+    {0x0860, 0x086A, 169},	// Syriac (Limited_Use)
     {0x0870, 0x08E1, 3},	// Arabic
     {0x08E2, 0x08E2, 0},	// Common (Not_XID)
     {0x08E3, 0x08FF, 3},	// Arabic (Uncommon_Use)
@@ -318,39 +331,39 @@ const struct sc nonxid_script_list[] = {
     {0x10FC, 0x10FF, 10},	// Georgian (Not_NFKC)
     {0x1100, 0x11FF, 14},	// Hangul (Obsolete)
     {0x1200, 0x1399, 9},	// Ethiopic
-    {0x13A0, 0x13FD, 147},	// Cherokee (Limited_Use)
-    {0x1400, 0x167F, 144},	// Canadian_Aboriginal (Limited_Use Not_XID)
-    {0x1680, 0x169C, 94},	// Ogham (Exclusion Not_XID)
-    {0x16A0, 0x16EA, 113},	// Runic (Exclusion)
+    {0x13A0, 0x13FD, 150},	// Cherokee (Limited_Use)
+    {0x1400, 0x167F, 147},	// Canadian_Aboriginal (Limited_Use Not_XID)
+    {0x1680, 0x169C, 95},	// Ogham (Exclusion Not_XID)
+    {0x16A0, 0x16EA, 115},	// Runic (Exclusion)
     {0x16EB, 0x16ED, 0},	// Common (Exclusion Not_XID)
-    {0x16EE, 0x16F8, 113},	// Runic (Exclusion)
-    {0x1700, 0x171F, 124},	// Tagalog (Exclusion)
+    {0x16EE, 0x16F8, 115},	// Runic (Exclusion)
+    {0x1700, 0x171F, 127},	// Tagalog (Exclusion)
     {0x1720, 0x1734, 61},	// Hanunoo (Exclusion)
     {0x1735, 0x1736, 0},	// Common (Exclusion Not_XID)
     {0x1740, 0x1753, 40},	// Buhid (Exclusion)
-    {0x1760, 0x1773, 125},	// Tagbanwa (Exclusion)
+    {0x1760, 0x1773, 128},	// Tagbanwa (Exclusion)
     {0x1780, 0x17F9, 20},	// Khmer
-    {0x1800, 0x1801, 87},	// Mongolian (Exclusion Not_XID)
+    {0x1800, 0x1801, 88},	// Mongolian (Exclusion Not_XID)
     {0x1802, 0x1803, 0},	// Common (Exclusion Not_XID)
-    {0x1804, 0x1804, 87},	// Mongolian (Exclusion Not_XID)
+    {0x1804, 0x1804, 88},	// Mongolian (Exclusion Not_XID)
     {0x1805, 0x1805, 0},	// Common (Exclusion Not_XID)
-    {0x1806, 0x18AA, 87},	// Mongolian (Exclusion Not_XID)
-    {0x18B0, 0x18F5, 144},	// Canadian_Aboriginal (Limited_Use)
-    {0x1900, 0x194F, 152},	// Limbu (Limited_Use)
-    {0x1950, 0x1974, 167},	// Tai_Le (Limited_Use)
-    {0x1980, 0x19DF, 157},	// New_Tai_Lue (Limited_Use)
+    {0x1806, 0x18AA, 88},	// Mongolian (Exclusion Not_XID)
+    {0x18B0, 0x18F5, 147},	// Canadian_Aboriginal (Limited_Use)
+    {0x1900, 0x194F, 155},	// Limbu (Limited_Use)
+    {0x1950, 0x1974, 170},	// Tai_Le (Limited_Use)
+    {0x1980, 0x19DF, 160},	// New_Tai_Lue (Limited_Use)
     {0x19E0, 0x19FF, 20},	// Khmer (Not_XID)
     {0x1A00, 0x1A1F, 39},	// Buginese (Exclusion)
-    {0x1A20, 0x1AAD, 168},	// Tai_Tham (Limited_Use)
-    {0x1AB0, 0x1AEB, 1},	// Inherited (Obsolete)
-    {0x1B00, 0x1B7F, 141},	// Balinese (Limited_Use)
-    {0x1B80, 0x1BBF, 164},	// Sundanese (Limited_Use)
-    {0x1BC0, 0x1BFF, 143},	// Batak (Limited_Use)
-    {0x1C00, 0x1C4F, 151},	// Lepcha (Limited_Use)
-    {0x1C50, 0x1C7F, 161},	// Ol_Chiki (Limited_Use)
+    {0x1A20, 0x1AAD, 171},	// Tai_Tham (Limited_Use)
+    {0x1AB0, 0x1AF0, 1},	// Inherited (Obsolete)
+    {0x1B00, 0x1B7F, 144},	// Balinese (Limited_Use)
+    {0x1B80, 0x1BBF, 167},	// Sundanese (Limited_Use)
+    {0x1BC0, 0x1BFF, 146},	// Batak (Limited_Use)
+    {0x1C00, 0x1C4F, 154},	// Lepcha (Limited_Use)
+    {0x1C50, 0x1C7F, 164},	// Ol_Chiki (Limited_Use)
     {0x1C80, 0x1C8A, 7},	// Cyrillic (Obsolete)
     {0x1C90, 0x1CBF, 10},	// Georgian
-    {0x1CC0, 0x1CC7, 164},	// Sundanese (Limited_Use Not_XID)
+    {0x1CC0, 0x1CC7, 167},	// Sundanese (Limited_Use Not_XID)
     {0x1CD0, 0x1CD2, 1},	// Inherited (Obsolete)
     {0x1CD3, 0x1CD3, 0},	// Common (Obsolete Not_XID)
     {0x1CD4, 0x1CE0, 1},	// Inherited (Obsolete)
@@ -363,9 +376,9 @@ const struct sc nonxid_script_list[] = {
     {0x1CF5, 0x1CF7, 0},	// Common (Obsolete)
     {0x1CF8, 0x1CF9, 1},	// Inherited (Obsolete)
     {0x1CFA, 0x1CFA, 0},	// Common (Exclusion)
-    {0x1D00, 0x1D25, 2},	// Latin
-    {0x1D26, 0x1D2A, 11},	// Greek
-    {0x1D2B, 0x1D2B, 7},	// Cyrillic
+    {0x1D00, 0x1D25, 2},	// Latin (Technical Exclusion)
+    {0x1D26, 0x1D2A, 11},	// Greek (Technical Exclusion)
+    {0x1D2B, 0x1D2B, 7},	// Cyrillic (Technical Exclusion)
     {0x1D2C, 0x1D5C, 2},	// Latin (Not_NFKC)
     {0x1D5D, 0x1D61, 11},	// Greek (Not_NFKC)
     {0x1D62, 0x1D65, 2},	// Latin (Not_NFKC)
@@ -383,9 +396,9 @@ const struct sc nonxid_script_list[] = {
     {0x2071, 0x2071, 2},	// Latin (Not_NFKC)
     {0x2074, 0x207E, 0},	// Common (Not_NFKC)
     {0x207F, 0x207F, 2},	// Latin (Not_NFKC)
-    {0x2080, 0x208E, 0},	// Common (Not_NFKC)
-    {0x2090, 0x209C, 2},	// Latin (Not_NFKC)
-    {0x20A0, 0x20C1, 0},	// Common (Not_XID)
+    {0x2080, 0x208F, 0},	// Common (Not_NFKC)
+    {0x2090, 0x209F, 2},	// Latin (Not_NFKC)
+    {0x20A0, 0x20C4, 0},	// Common (Not_XID)
     {0x20D0, 0x20F0, 1},	// Inherited
     {0x2100, 0x2125, 0},	// Common (Not_NFKC)
     {0x2126, 0x2126, 11},	// Greek (Not_NFKC)
@@ -404,10 +417,10 @@ const struct sc nonxid_script_list[] = {
     {0x2C60, 0x2C7F, 2},	// Latin
     {0x2C80, 0x2CFF, 44},	// Coptic (Exclusion)
     {0x2D00, 0x2D2D, 10},	// Georgian (Obsolete)
-    {0x2D30, 0x2D7F, 170},	// Tifinagh (Limited_Use)
+    {0x2D30, 0x2D7F, 173},	// Tifinagh (Limited_Use)
     {0x2D80, 0x2DDE, 9},	// Ethiopic (Uncommon_Use)
     {0x2DE0, 0x2DFF, 7},	// Cyrillic (Obsolete)
-    {0x2E00, 0x2E5D, 0},	// Common (Technical Obsolete Not_XID)
+    {0x2E00, 0x2E63, 0},	// Common (Technical Obsolete Not_XID)
     {0x2E80, 0x2FD5, 15},	// Han (Not_XID)
     {0x2FF0, 0x3004, 0},	// Common (Not_XID)
     {0x3005, 0x3005, 15},	// Han
@@ -445,33 +458,33 @@ const struct sc nonxid_script_list[] = {
     {0x3400, 0x4DBF, 15},	// Han (Uncommon_Use)
     {0x4DC0, 0x4DFF, 0},	// Common (Technical Not_XID)
     {0x4E00, 0x9FFF, 15},	// Han
-    {0xA000, 0xA4C6, 173},	// Yi (Limited_Use)
-    {0xA4D0, 0xA4FF, 153},	// Lisu (Limited_Use)
-    {0xA500, 0xA62B, 171},	// Vai (Limited_Use)
+    {0xA000, 0xA4C6, 176},	// Yi (Limited_Use)
+    {0xA4D0, 0xA4FF, 156},	// Lisu (Limited_Use)
+    {0xA500, 0xA62B, 174},	// Vai (Limited_Use)
     {0xA640, 0xA69F, 7},	// Cyrillic (Obsolete)
-    {0xA6A0, 0xA6F7, 142},	// Bamum (Limited_Use)
+    {0xA6A0, 0xA6F7, 145},	// Bamum (Limited_Use)
     {0xA700, 0xA721, 0},	// Common (Obsolete Not_XID)
     {0xA722, 0xA787, 2},	// Latin (Technical Obsolete)
     {0xA788, 0xA78A, 0},	// Common
     {0xA78B, 0xA7FF, 2},	// Latin (Uncommon_Use)
-    {0xA800, 0xA82C, 165},	// Syloti_Nagri (Limited_Use)
+    {0xA800, 0xA82C, 168},	// Syloti_Nagri (Limited_Use)
     {0xA830, 0xA839, 0},	// Common (Not_XID)
-    {0xA840, 0xA877, 109},	// Phags_Pa (Exclusion)
-    {0xA880, 0xA8D9, 163},	// Saurashtra (Limited_Use)
+    {0xA840, 0xA877, 110},	// Phags_Pa (Exclusion)
+    {0xA880, 0xA8D9, 166},	// Saurashtra (Limited_Use)
     {0xA8E0, 0xA8FF, 8},	// Devanagari (Obsolete)
-    {0xA900, 0xA92D, 150},	// Kayah_Li (Limited_Use)
+    {0xA900, 0xA92D, 153},	// Kayah_Li (Limited_Use)
     {0xA92E, 0xA92E, 0},	// Common (Not_XID)
-    {0xA92F, 0xA92F, 150},	// Kayah_Li (Limited_Use Not_XID)
-    {0xA930, 0xA95F, 112},	// Rejang (Exclusion)
+    {0xA92F, 0xA92F, 153},	// Kayah_Li (Limited_Use Not_XID)
+    {0xA930, 0xA95F, 114},	// Rejang (Exclusion)
     {0xA960, 0xA97C, 14},	// Hangul (Obsolete)
-    {0xA980, 0xA9CD, 149},	// Javanese (Limited_Use)
+    {0xA980, 0xA9CD, 152},	// Javanese (Limited_Use)
     {0xA9CF, 0xA9CF, 0},	// Common (Limited_Use Uncommon_Use)
-    {0xA9D0, 0xA9DF, 149},	// Javanese (Limited_Use)
+    {0xA9D0, 0xA9DF, 152},	// Javanese (Limited_Use)
     {0xA9E0, 0xA9FE, 23},	// Myanmar (Obsolete)
-    {0xAA00, 0xAA5F, 146},	// Cham (Limited_Use)
+    {0xAA00, 0xAA5F, 149},	// Cham (Limited_Use)
     {0xAA60, 0xAA7F, 23},	// Myanmar (Uncommon_Use)
-    {0xAA80, 0xAADF, 169},	// Tai_Viet (Limited_Use)
-    {0xAAE0, 0xAAF6, 155},	// Meetei_Mayek (Limited_Use)
+    {0xAA80, 0xAADF, 172},	// Tai_Viet (Limited_Use)
+    {0xAAE0, 0xAAF6, 158},	// Meetei_Mayek (Limited_Use)
     {0xAB01, 0xAB2E, 9},	// Ethiopic (Uncommon_Use)
     {0xAB30, 0xAB5A, 2},	// Latin (Obsolete)
     {0xAB5B, 0xAB5B, 0},	// Common (Not_XID)
@@ -479,8 +492,9 @@ const struct sc nonxid_script_list[] = {
     {0xAB65, 0xAB65, 11},	// Greek (Obsolete)
     {0xAB66, 0xAB69, 2},	// Latin (Uncommon_Use)
     {0xAB6A, 0xAB6B, 0},	// Common (Not_XID)
-    {0xAB70, 0xABBF, 147},	// Cherokee (Limited_Use)
-    {0xABC0, 0xABF9, 155},	// Meetei_Mayek (Limited_Use)
+    {0xAB6C, 0xAB6D, 2},	// Latin
+    {0xAB70, 0xABBF, 150},	// Cherokee (Limited_Use)
+    {0xABC0, 0xABF9, 158},	// Meetei_Mayek (Limited_Use)
     {0xAC00, 0xD7FB, 14},	// Hangul
     {0xF900, 0xFAD9, 15},	// Han (Not_NFKC)
     {0xFB00, 0xFB06, 2},	// Latin (Not_NFKC)
@@ -506,136 +520,144 @@ const struct sc nonxid_script_list[] = {
     {0xFF9E, 0xFF9F, 0},	// Common (Not_NFKC)
     {0xFFA0, 0xFFDC, 14},	// Hangul (Default_Ignorable)
     {0xFFE0, 0xFFFD, 0},	// Common (Not_NFKC)
-    {0x10000, 0x100FA, 74},	// Linear_B (Exclusion)
+    {0x10000, 0x100FA, 75},	// Linear_B (Exclusion)
     {0x10100, 0x1013F, 0},	// Common (Exclusion Not_XID)
     {0x10140, 0x1018E, 11},	// Greek (Obsolete)
     {0x10190, 0x1019C, 0},	// Common (Not_XID)
     {0x101A0, 0x101A0, 11},	// Greek (Not_XID)
     {0x101D0, 0x101FC, 0},	// Common (Obsolete Not_XID)
     {0x101FD, 0x101FD, 1},	// Inherited (Obsolete)
-    {0x10280, 0x1029C, 75},	// Lycian (Exclusion)
+    {0x10280, 0x1029C, 76},	// Lycian (Exclusion)
     {0x102A0, 0x102D0, 41},	// Carian (Exclusion)
     {0x102E0, 0x102E0, 1},	// Inherited (Obsolete)
     {0x102E1, 0x102FB, 0},	// Common (Obsolete Not_XID)
-    {0x10300, 0x1032F, 97},	// Old_Italic (Exclusion)
+    {0x10300, 0x1032F, 98},	// Old_Italic (Exclusion)
     {0x10330, 0x1034A, 57},	// Gothic (Exclusion)
-    {0x10350, 0x1037A, 99},	// Old_Permic (Exclusion)
-    {0x10380, 0x1039F, 135},	// Ugaritic (Exclusion)
-    {0x103A0, 0x103D5, 100},	// Old_Persian (Exclusion)
+    {0x10350, 0x1037A, 100},	// Old_Permic (Exclusion)
+    {0x10380, 0x1039F, 138},	// Ugaritic (Exclusion)
+    {0x103A0, 0x103D5, 101},	// Old_Persian (Exclusion)
     {0x10400, 0x1044F, 48},	// Deseret (Exclusion)
-    {0x10450, 0x1047F, 116},	// Shavian (Exclusion)
-    {0x10480, 0x104A9, 105},	// Osmanya (Exclusion)
-    {0x104B0, 0x104FB, 162},	// Osage (Limited_Use)
+    {0x10450, 0x1047F, 119},	// Shavian (Exclusion)
+    {0x10480, 0x104A9, 106},	// Osmanya (Exclusion)
+    {0x104B0, 0x104FB, 165},	// Osage (Limited_Use)
     {0x10500, 0x10527, 53},	// Elbasan (Exclusion)
     {0x10530, 0x1056F, 42},	// Caucasian_Albanian (Exclusion)
-    {0x10570, 0x105BC, 136},	// Vithkuqi (Exclusion)
-    {0x105C0, 0x105F3, 131},	// Todhri (Exclusion)
-    {0x10600, 0x10767, 73},	// Linear_A (Exclusion)
-    {0x10780, 0x107BA, 2},	// Latin (Uncommon_Use)
+    {0x10570, 0x105BC, 139},	// Vithkuqi (Exclusion)
+    {0x105C0, 0x105F3, 134},	// Todhri (Exclusion)
+    {0x10600, 0x10767, 74},	// Linear_A (Exclusion)
+    {0x10780, 0x107BF, 2},	// Latin (Uncommon_Use)
     {0x10800, 0x1083F, 46},	// Cypriot (Exclusion)
     {0x10840, 0x1085F, 63},	// Imperial_Aramaic (Exclusion)
-    {0x10860, 0x1087F, 107},	// Palmyrene (Exclusion)
-    {0x10880, 0x108AF, 90},	// Nabataean (Exclusion)
+    {0x10860, 0x1087F, 108},	// Palmyrene (Exclusion)
+    {0x10880, 0x108AF, 91},	// Nabataean (Exclusion)
     {0x108E0, 0x108FF, 62},	// Hatran (Exclusion)
-    {0x10900, 0x1091F, 110},	// Phoenician (Exclusion)
-    {0x10920, 0x1093F, 76},	// Lydian (Exclusion)
-    {0x10940, 0x10959, 118},	// Sidetic (Exclusion)
-    {0x10980, 0x1099F, 85},	// Meroitic_Hieroglyphs (Exclusion)
-    {0x109A0, 0x109FF, 84},	// Meroitic_Cursive (Exclusion)
-    {0x10A00, 0x10A58, 68},	// Kharoshthi (Exclusion)
-    {0x10A60, 0x10A7F, 102},	// Old_South_Arabian (Exclusion)
-    {0x10A80, 0x10A9F, 98},	// Old_North_Arabian (Exclusion)
-    {0x10AC0, 0x10AF6, 79},	// Manichaean (Exclusion)
+    {0x10900, 0x1091F, 111},	// Phoenician (Exclusion)
+    {0x10920, 0x1093F, 77},	// Lydian (Exclusion)
+    {0x10940, 0x10959, 121},	// Sidetic (Exclusion)
+    {0x10980, 0x1099F, 86},	// Meroitic_Hieroglyphs (Exclusion)
+    {0x109A0, 0x109FF, 85},	// Meroitic_Cursive (Exclusion)
+    {0x10A00, 0x10A58, 69},	// Kharoshthi (Exclusion)
+    {0x10A60, 0x10A7F, 103},	// Old_South_Arabian (Exclusion)
+    {0x10A80, 0x10A9F, 99},	// Old_North_Arabian (Exclusion)
+    {0x10AC0, 0x10AF6, 80},	// Manichaean (Exclusion)
     {0x10B00, 0x10B3F, 33},	// Avestan (Exclusion)
     {0x10B40, 0x10B5F, 65},	// Inscriptional_Parthian (Exclusion)
     {0x10B60, 0x10B7F, 64},	// Inscriptional_Pahlavi (Exclusion)
-    {0x10B80, 0x10BAF, 111},	// Psalter_Pahlavi (Exclusion)
-    {0x10C00, 0x10C48, 103},	// Old_Turkic (Exclusion)
-    {0x10C80, 0x10CFF, 96},	// Old_Hungarian (Exclusion)
-    {0x10D00, 0x10D39, 148},	// Hanifi_Rohingya (Limited_Use)
+    {0x10B80, 0x10BAF, 113},	// Psalter_Pahlavi (Exclusion)
+    {0x10C00, 0x10C48, 104},	// Old_Turkic (Exclusion)
+    {0x10C80, 0x10CFF, 97},	// Old_Hungarian (Exclusion)
+    {0x10D00, 0x10D39, 151},	// Hanifi_Rohingya (Limited_Use)
     {0x10D40, 0x10D8F, 55},	// Garay (Exclusion)
     {0x10E60, 0x10E7E, 3},	// Arabic (Not_XID)
-    {0x10E80, 0x10EB1, 138},	// Yezidi (Exclusion)
+    {0x10E80, 0x10EB1, 141},	// Yezidi (Exclusion)
     {0x10EC2, 0x10EFF, 3},	// Arabic (Uncommon_Use)
-    {0x10F00, 0x10F27, 101},	// Old_Sogdian (Exclusion)
-    {0x10F30, 0x10F59, 120},	// Sogdian (Exclusion)
-    {0x10F70, 0x10F89, 104},	// Old_Uyghur (Exclusion)
+    {0x10F00, 0x10F27, 102},	// Old_Sogdian (Exclusion)
+    {0x10F30, 0x10F59, 123},	// Sogdian (Exclusion)
+    {0x10F70, 0x10F89, 105},	// Old_Uyghur (Exclusion)
     {0x10FB0, 0x10FCB, 43},	// Chorasmian (Exclusion)
     {0x10FE0, 0x10FF6, 54},	// Elymaic (Exclusion)
     {0x11000, 0x1107F, 37},	// Brahmi (Exclusion)
-    {0x11080, 0x110CD, 66},	// Kaithi (Exclusion)
-    {0x110D0, 0x110F9, 121},	// Sora_Sompeng (Exclusion)
-    {0x11100, 0x11147, 145},	// Chakma (Limited_Use)
-    {0x11150, 0x11176, 77},	// Mahajani (Exclusion)
-    {0x11180, 0x111DF, 115},	// Sharada (Exclusion)
+    {0x11080, 0x110CD, 67},	// Kaithi (Exclusion)
+    {0x110D0, 0x110F9, 124},	// Sora_Sompeng (Exclusion)
+    {0x11100, 0x11147, 148},	// Chakma (Limited_Use)
+    {0x11150, 0x11176, 78},	// Mahajani (Exclusion)
+    {0x11180, 0x111DF, 118},	// Sharada (Exclusion)
     {0x111E1, 0x111F4, 25},	// Sinhala (Not_XID)
-    {0x11200, 0x11241, 70},	// Khojki (Exclusion)
-    {0x11280, 0x112A9, 89},	// Multani (Exclusion)
-    {0x112B0, 0x112F9, 71},	// Khudawadi (Exclusion)
+    {0x11200, 0x11241, 71},	// Khojki (Exclusion)
+    {0x11280, 0x112A9, 90},	// Multani (Exclusion)
+    {0x112B0, 0x112F9, 72},	// Khudawadi (Exclusion)
     {0x11300, 0x11339, 58},	// Grantha (Exclusion)
     {0x1133B, 0x1133B, 1},	// Inherited (Uncommon_Use)
     {0x1133C, 0x11374, 58},	// Grantha
-    {0x11380, 0x113E2, 134},	// Tulu_Tigalari (Exclusion)
-    {0x11400, 0x11461, 158},	// Newa (Limited_Use)
-    {0x11480, 0x114D9, 130},	// Tirhuta (Exclusion)
-    {0x11580, 0x115DD, 117},	// Siddham (Exclusion)
-    {0x11600, 0x11659, 86},	// Modi (Exclusion)
-    {0x11660, 0x1166C, 87},	// Mongolian (Exclusion Not_XID)
-    {0x11680, 0x116C9, 127},	// Takri (Exclusion)
+    {0x11380, 0x113E2, 137},	// Tulu_Tigalari (Exclusion)
+    {0x11400, 0x11461, 161},	// Newa (Limited_Use)
+    {0x11480, 0x114D9, 133},	// Tirhuta (Exclusion)
+    {0x11580, 0x115DD, 120},	// Siddham (Exclusion)
+    {0x11600, 0x11659, 87},	// Modi (Exclusion)
+    {0x11660, 0x1166C, 88},	// Mongolian (Exclusion Not_XID)
+    {0x11680, 0x116C9, 130},	// Takri (Exclusion)
     {0x116D0, 0x116E3, 23},	// Myanmar (Uncommon_Use)
     {0x11700, 0x11746, 31},	// Ahom (Exclusion)
     {0x11800, 0x1183B, 50},	// Dogra (Exclusion)
-    {0x118A0, 0x118FF, 137},	// Warang_Citi (Exclusion)
+    {0x118A0, 0x118FF, 140},	// Warang_Citi (Exclusion)
     {0x11900, 0x11959, 49},	// Dives_Akuru (Exclusion)
-    {0x119A0, 0x119E4, 92},	// Nandinagari (Exclusion)
-    {0x11A00, 0x11A47, 139},	// Zanabazar_Square (Exclusion)
-    {0x11A50, 0x11AA2, 122},	// Soyombo (Exclusion)
-    {0x11AB0, 0x11ABF, 144},	// Canadian_Aboriginal (Limited_Use)
-    {0x11AC0, 0x11AF8, 108},	// Pau_Cin_Hau (Exclusion)
-    {0x11B00, 0x11B09, 8},	// Devanagari (Not_XID)
-    {0x11B60, 0x11B67, 115},	// Sharada (Exclusion)
-    {0x11BC0, 0x11BF9, 123},	// Sunuwar (Exclusion)
+    {0x119A0, 0x119E4, 93},	// Nandinagari (Exclusion)
+    {0x11A00, 0x11A47, 142},	// Zanabazar_Square (Exclusion)
+    {0x11A50, 0x11AA2, 125},	// Soyombo (Exclusion)
+    {0x11AB0, 0x11ABF, 147},	// Canadian_Aboriginal (Limited_Use)
+    {0x11AC0, 0x11AF8, 109},	// Pau_Cin_Hau (Exclusion)
+    {0x11B00, 0x11B0A, 8},	// Devanagari (Not_XID)
+    {0x11B60, 0x11B67, 118},	// Sharada (Exclusion)
+    {0x11BC0, 0x11BF9, 126},	// Sunuwar (Exclusion)
     {0x11C00, 0x11C6C, 36},	// Bhaiksuki (Exclusion)
-    {0x11C70, 0x11CB6, 80},	// Marchen (Exclusion Not_XID)
-    {0x11D00, 0x11D59, 81},	// Masaram_Gondi (Exclusion)
+    {0x11C70, 0x11CB6, 81},	// Marchen (Exclusion Not_XID)
+    {0x11D00, 0x11D59, 82},	// Masaram_Gondi (Exclusion)
     {0x11D60, 0x11DA9, 59},	// Gunjala_Gondi (Exclusion)
-    {0x11DB0, 0x11DE9, 132},	// Tolong_Siki (Exclusion)
-    {0x11EE0, 0x11EF8, 78},	// Makasar (Exclusion)
-    {0x11F00, 0x11F5A, 67},	// Kawi (Exclusion)
-    {0x11FB0, 0x11FB0, 153},	// Lisu (Limited_Use)
+    {0x11DB0, 0x11DE9, 135},	// Tolong_Siki (Exclusion)
+    {0x11DF0, 0x11DF1, 5},	// Bengali (Obsolete)
+    {0x11EE0, 0x11EF8, 79},	// Makasar (Exclusion)
+    {0x11F00, 0x11F5A, 68},	// Kawi (Exclusion)
+    {0x11FB0, 0x11FB0, 156},	// Lisu (Limited_Use)
     {0x11FC0, 0x11FFF, 26},	// Tamil (Not_XID)
-    {0x12000, 0x12543, 45},	// Cuneiform (Exclusion)
+    {0x12000, 0x125A7, 45},	// Cuneiform (Exclusion)
+    {0x125A8, 0x1264B, 112},	// Proto_Cuneiform (Exclusion)
+    {0x1264C, 0x12686, 45},	// Cuneiform (Exclusion)
     {0x12F90, 0x12FF2, 47},	// Cypro_Minoan (Exclusion)
     {0x13000, 0x143FA, 52},	// Egyptian_Hieroglyphs (Exclusion)
     {0x14400, 0x14646, 32},	// Anatolian_Hieroglyphs (Exclusion)
     {0x16100, 0x16139, 60},	// Gurung_Khema (Exclusion)
-    {0x16800, 0x16A38, 142},	// Bamum (Limited_Use)
-    {0x16A40, 0x16A6F, 88},	// Mro (Uncommon_Use Exclusion)
-    {0x16A70, 0x16AC9, 128},	// Tangsa (Exclusion)
+    {0x16800, 0x16A38, 145},	// Bamum (Limited_Use)
+    {0x16A40, 0x16A6F, 89},	// Mro (Uncommon_Use Exclusion)
+    {0x16A70, 0x16AC9, 131},	// Tangsa (Exclusion)
     {0x16AD0, 0x16AF5, 34},	// Bassa_Vah (Exclusion)
-    {0x16B00, 0x16B8F, 106},	// Pahawh_Hmong (Exclusion)
-    {0x16D40, 0x16D79, 72},	// Kirat_Rai (Exclusion)
-    {0x16E40, 0x16E9A, 82},	// Medefaidrin (Exclusion)
+    {0x16B00, 0x16B8F, 107},	// Pahawh_Hmong (Exclusion)
+    {0x16D40, 0x16D79, 73},	// Kirat_Rai (Exclusion)
+    {0x16E40, 0x16E9A, 83},	// Medefaidrin (Exclusion)
     {0x16EA0, 0x16ED3, 35},	// Beria_Erfe (Exclusion)
-    {0x16F00, 0x16F9F, 156},	// Miao (Limited_Use)
-    {0x16FE0, 0x16FE0, 129},	// Tangut (Exclusion)
-    {0x16FE1, 0x16FE1, 93},	// Nushu (Exclusion)
+    {0x16F00, 0x16F9F, 159},	// Miao (Limited_Use)
+    {0x16FE0, 0x16FE0, 132},	// Tangut (Exclusion)
+    {0x16FE1, 0x16FE1, 94},	// Nushu (Exclusion)
     {0x16FE2, 0x16FE3, 15},	// Han (Not_XID)
-    {0x16FE4, 0x16FE4, 69},	// Khitan_Small_Script (Exclusion)
+    {0x16FE4, 0x16FE4, 70},	// Khitan_Small_Script (Exclusion)
     {0x16FF0, 0x16FF6, 15},	// Han (Obsolete)
-    {0x17000, 0x18AFF, 129},	// Tangut (Exclusion)
-    {0x18B00, 0x18CFF, 69},	// Khitan_Small_Script (Exclusion)
-    {0x18D00, 0x18DF2, 129},	// Tangut (Exclusion)
+    {0x17000, 0x18AFF, 132},	// Tangut (Exclusion)
+    {0x18B00, 0x18CFF, 70},	// Khitan_Small_Script (Exclusion)
+    {0x18D00, 0x18DF2, 132},	// Tangut (Exclusion)
+    {0x18E00, 0x191D2, 66},	// Jurchen (Exclusion)
     {0x1AFF0, 0x1B000, 18},	// Katakana (Uncommon_Use)
     {0x1B001, 0x1B11F, 17},	// Hiragana (Obsolete)
     {0x1B120, 0x1B122, 18},	// Katakana (Obsolete)
+    {0x1B123, 0x1B123, 17},	// Hiragana (Not_NFKC)
+    {0x1B124, 0x1B128, 18},	// Katakana (Not_NFKC)
     {0x1B132, 0x1B152, 17},	// Hiragana (Obsolete)
-    {0x1B155, 0x1B167, 18},	// Katakana (Obsolete)
-    {0x1B170, 0x1B2FB, 93},	// Nushu (Exclusion)
+    {0x1B155, 0x1B168, 18},	// Katakana (Obsolete)
+    {0x1B170, 0x1B2FB, 94},	// Nushu (Exclusion)
     {0x1BC00, 0x1BC9F, 51},	// Duployan (Exclusion)
-    {0x1BCA0, 0x1CEF0, 0},	// Common (Default_Ignorable)
+    {0x1BCA0, 0x1CEFD, 0},	// Common (Default_Ignorable)
     {0x1CF00, 0x1CF46, 1},	// Inherited
-    {0x1CF50, 0x1D166, 0},	// Common (Technical Not_XID)
+    {0x1CF50, 0x1D126, 0},	// Common (Technical Not_XID)
+    {0x1D127, 0x1D128, 1},	// Inherited
+    {0x1D129, 0x1D166, 0},	// Common (Technical Not_XID)
     {0x1D167, 0x1D169, 1},	// Inherited
     {0x1D16A, 0x1D17A, 0},	// Common (Technical Not_XID)
     {0x1D17B, 0x1D182, 1},	// Inherited
@@ -643,28 +665,34 @@ const struct sc nonxid_script_list[] = {
     {0x1D185, 0x1D18B, 1},	// Inherited
     {0x1D18C, 0x1D1A9, 0},	// Common (Technical Not_XID)
     {0x1D1AA, 0x1D1AD, 1},	// Inherited
-    {0x1D1AE, 0x1D1EA, 0},	// Common (Technical Not_XID)
+    {0x1D1AE, 0x1D1FF, 0},	// Common (Technical Not_XID)
     {0x1D200, 0x1D245, 11},	// Greek (Obsolete Not_XID)
-    {0x1D2C0, 0x1D7FF, 0},	// Common (Not_XID)
-    {0x1D800, 0x1DAAF, 119},	// SignWriting (Exclusion Not_XID)
-    {0x1DF00, 0x1DF2A, 2},	// Latin
+    {0x1D250, 0x1D25A, 0},	// Common
+    {0x1D25B, 0x1D25C, 1},	// Inherited
+    {0x1D25D, 0x1D7FF, 0},	// Common (Not_XID)
+    {0x1D800, 0x1DAAF, 122},	// SignWriting (Exclusion Not_XID)
+    {0x1DB00, 0x1DB1C, 0},	// Common (Not_XID)
+    {0x1DF00, 0x1DFF2, 2},	// Latin
+    {0x1DFF3, 0x1DFF4, 11},	// Greek (Not_NFKC)
+    {0x1DFF5, 0x1DFFF, 2},	// Latin (Not_NFKC)
     {0x1E000, 0x1E02A, 56},	// Glagolitic (Exclusion)
     {0x1E030, 0x1E08F, 7},	// Cyrillic (Not_NFKC)
-    {0x1E100, 0x1E14F, 160},	// Nyiakeng_Puachue_Hmong (Limited_Use)
-    {0x1E290, 0x1E2AE, 133},	// Toto (Exclusion)
-    {0x1E2C0, 0x1E2FF, 172},	// Wancho (Limited_Use)
-    {0x1E4D0, 0x1E4F9, 91},	// Nag_Mundari (Exclusion)
-    {0x1E5D0, 0x1E5FF, 95},	// Ol_Onal (Exclusion)
-    {0x1E6C0, 0x1E6FF, 126},	// Tai_Yo (Exclusion)
+    {0x1E100, 0x1E14F, 163},	// Nyiakeng_Puachue_Hmong (Limited_Use)
+    {0x1E290, 0x1E2AE, 136},	// Toto (Exclusion)
+    {0x1E2C0, 0x1E2FF, 175},	// Wancho (Limited_Use)
+    {0x1E4D0, 0x1E4F9, 92},	// Nag_Mundari (Exclusion)
+    {0x1E5D0, 0x1E5FF, 96},	// Ol_Onal (Exclusion)
+    {0x1E6C0, 0x1E6FF, 129},	// Tai_Yo (Exclusion)
     {0x1E7E0, 0x1E7FE, 9},	// Ethiopic
-    {0x1E800, 0x1E8D6, 83},	// Mende_Kikakui (Exclusion)
-    {0x1E900, 0x1E95F, 140},	// Adlam (Limited_Use)
+    {0x1E800, 0x1E8D6, 84},	// Mende_Kikakui (Exclusion)
+    {0x1E900, 0x1E95F, 143},	// Adlam (Limited_Use)
     {0x1EC71, 0x1ED3D, 0},	// Common (Not_XID)
     {0x1EE00, 0x1EEF1, 3},	// Arabic (Not_NFKC)
     {0x1F000, 0x1F1FF, 0},	// Common (Not_XID)
     {0x1F200, 0x1F200, 17},	// Hiragana (Not_NFKC)
     {0x1F201, 0x1FBFA, 0},	// Common (Not_NFKC)
     {0x20000, 0x33479, 15},	// Han (Uncommon_Use)
+    {0x3D000, 0x3FC3F, 117},	// Seal (Exclusion)
     {0xE0001, 0xE007F, 0},	// Common (Deprecated)
     {0xE0100, 0xE01EF, 1},	// Inherited (Default_Ignorable)
     // clang-format on
@@ -672,120 +700,120 @@ const struct sc nonxid_script_list[] = {
 
 const struct scx scx_list[] = {
     // clang-format off
-    {0x02C7, 0x02C7, GC_Lm, "\x06\x02"},	// Bopo Latn
-    {0x02C9, 0x02CB, GC_Lm, "\x06\x02"},	// Bopo Latn
-    {0x02CD, 0x02CD, GC_Lm, "\x02\x99"},	// Latn Lisu
+    {0x02C7, 0x02C7, GC_Lm, "\x06\x02"},	// Bopo Latn                     
+    {0x02C9, 0x02CB, GC_Lm, "\x06\x02"},	// Bopo Latn                     
+    {0x02CD, 0x02CD, GC_Lm, "\x02\x9c"},	// Latn Lisu                     
     {0x02D7, 0x02D7, GC_Sk, "\x02\x1d"},	// Latn Thai                      (Not_XID)
     {0x02D9, 0x02D9, GC_Sk, "\x06\x02"},	// Bopo Latn                      (Not_NFKC)
-    {0x0302, 0x0302, GC_Mn, "\x93\x07\x02\xaa"},	// Cher Cyrl Latn Tfng
-    {0x0303, 0x0303, GC_Mn, "\x38\x02\x7b\xa6\x1d"},	// Glag Latn Sunu Syrc Thai
+    {0x0302, 0x0302, GC_Mn, "\x96\x07\x02\xad"},	// Cher Cyrl Latn Tfng           
+    {0x0303, 0x0303, GC_Mn, "\x38\x02\x7e\xa9\x1d"},	// Glag Latn Sunu Syrc Thai      
     {0x0305, 0x0305, GC_Mn, "\x2c\x35\x38\x39\x12\x02"},	// Copt Elba Glag Goth Kana Latn  (Uncommon_Use)
-    {0x0306, 0x0306, GC_Mn, "\x07\x0b\x02\x63\xaa"},	// Cyrl Grek Latn Perm Tfng
-    {0x0309, 0x0309, GC_Mn, "\x02\xaa"},	// Latn Tfng
-    {0x030A, 0x030A, GC_Mn, "\x33\x02\xa6"},	// Dupl Latn Syrc
-    {0x030B, 0x030B, GC_Mn, "\x93\x07\x02\xa2"},	// Cher Cyrl Latn Osge
-    {0x030C, 0x030C, GC_Mn, "\x93\x02\xa7"},	// Cher Latn Tale
-    {0x030D, 0x030D, GC_Mn, "\x02\x7b"},	// Latn Sunu                      (Uncommon_Use)
-    {0x030E, 0x030E, GC_Mn, "\x09\x02"},	// Ethi Latn
-    {0x0310, 0x0310, GC_Mn, "\x02\x7b"},	// Latn Sunu
-    {0x0311, 0x0311, GC_Mn, "\x07\x02\x83"},	// Cyrl Latn Todr
-    {0x0313, 0x0313, GC_Mn, "\x0b\x02\x63\x83"},	// Grek Latn Perm Todr
-    {0x0323, 0x0323, GC_Mn, "\x93\x33\x12\x02\xa6\xaa"},	// Cher Dupl Kana Latn Syrc Tfng
-    {0x0324, 0x0324, GC_Mn, "\x93\x33\x02\xa6"},	// Cher Dupl Latn Syrc
-    {0x0325, 0x0325, GC_Mn, "\x02\xa6"},	// Latn Syrc
-    {0x032D, 0x032D, GC_Mn, "\x02\x7b\xa6"},	// Latn Sunu Syrc
-    {0x032E, 0x032E, GC_Mn, "\x02\xa6"},	// Latn Syrc
-    {0x0330, 0x0330, GC_Mn, "\x93\x02\xa6"},	// Cher Latn Syrc
-    {0x0342, 0x0345, GC_Mn, "\x0b"},	// Grek
-    {0x0358, 0x0358, GC_Mn, "\x02\xa2"},	// Latn Osge                      (Uncommon_Use)
-    {0x035E, 0x035E, GC_Mn, "\x2a\x02\x83"},	// Aghb Latn Todr
+    {0x0306, 0x0306, GC_Mn, "\x07\x0b\x02\x64\xad"},	// Cyrl Grek Latn Perm Tfng      
+    {0x0309, 0x0309, GC_Mn, "\x02\xad"},	// Latn Tfng                     
+    {0x030A, 0x030A, GC_Mn, "\x33\x02\xa9"},	// Dupl Latn Syrc                
+    {0x030B, 0x030B, GC_Mn, "\x96\x07\x02\xa5"},	// Cher Cyrl Latn Osge           
+    {0x030C, 0x030C, GC_Mn, "\x96\x02\xaa"},	// Cher Latn Tale                
+    {0x030D, 0x030D, GC_Mn, "\x02\x7e"},	// Latn Sunu                      (Uncommon_Use)
+    {0x030E, 0x030E, GC_Mn, "\x09\x02"},	// Ethi Latn                     
+    {0x0310, 0x0310, GC_Mn, "\x02\x7e"},	// Latn Sunu                     
+    {0x0311, 0x0311, GC_Mn, "\x07\x02\x86"},	// Cyrl Latn Todr                
+    {0x0313, 0x0313, GC_Mn, "\x0b\x02\x64\x86"},	// Grek Latn Perm Todr           
+    {0x0323, 0x0323, GC_Mn, "\x96\x33\x12\x02\xa9\xad"},	// Cher Dupl Kana Latn Syrc Tfng 
+    {0x0324, 0x0324, GC_Mn, "\x96\x33\x02\xa9"},	// Cher Dupl Latn Syrc           
+    {0x0325, 0x0325, GC_Mn, "\x02\xa9"},	// Latn Syrc                     
+    {0x032D, 0x032D, GC_Mn, "\x02\x7e\xa9"},	// Latn Sunu Syrc                
+    {0x032E, 0x032E, GC_Mn, "\x02\xa9"},	// Latn Syrc                     
+    {0x0330, 0x0330, GC_Mn, "\x96\x02\xa9"},	// Cher Latn Syrc                
+    {0x0342, 0x0345, GC_Mn, "\x0b"},	// Grek                          
+    {0x0358, 0x0358, GC_Mn, "\x02\xa5"},	// Latn Osge                      (Uncommon_Use)
+    {0x035E, 0x035E, GC_Mn, "\x2a\x02\x86"},	// Aghb Latn Todr                
     {0x0363, 0x036F, GC_Mn, "\x02"},	// Latn                           (Obsolete)
     {0x0374, 0x0375, GC_Lm, "\x2c\x0b"},	// Copt Grek                      (Not_NFKC)
-    {0x0483, 0x0483, GC_Mn, "\x07\x63"},	// Cyrl Perm                      (Obsolete)
+    {0x0483, 0x0483, GC_Mn, "\x07\x64"},	// Cyrl Perm                      (Obsolete)
     {0x0484, 0x0484, GC_Mn, "\x07\x38"},	// Cyrl Glag                      (Technical Obsolete)
     {0x0485, 0x0486, GC_Mn, "\x07\x02"},	// Cyrl Latn                      (Technical Obsolete)
     {0x0487, 0x0487, GC_Mn, "\x07\x38"},	// Cyrl Glag                      (Technical Obsolete)
     {0x0589, 0x0589, GC_Po, "\x04\x0a\x38"},	// Armn Geor Glag                 (Not_XID)
-    {0x061C, 0x061C, GC_Cf, "\x03\xa6\x1c"},	// Arab Syrc Thaa                 (Default_Ignorable)
-    {0x064B, 0x0655, GC_Mn, "\x03\xa6"},	// Arab Syrc
-    {0x0660, 0x0669, GC_Nd, "\x03\x1c\x8a"},	// Arab Thaa Yezi
-    {0x0670, 0x0670, GC_Mn, "\x03\xa6"},	// Arab Syrc
-    {0x06D4, 0x06D4, GC_Po, "\x03\x94"},	// Arab Rohg                      (Not_XID)
-    {0x0966, 0x096F, GC_Nd, "\x08\x32\x42\x4d"},	// Deva Dogr Kthi Mahj
-    {0x09E6, 0x09EF, GC_Nd, "\x05\x91\xa5"},	// Beng Cakm Sylo
-    {0x0A66, 0x0A6F, GC_Nd, "\x0d\x59"},	// Guru Mult                      (Uncommon_Use)
-    {0x0AE6, 0x0AEF, GC_Nd, "\x0c\x46"},	// Gujr Khoj
+    {0x061C, 0x061C, GC_Cf, "\x03\xa9\x1c"},	// Arab Syrc Thaa                 (Default_Ignorable)
+    {0x064B, 0x0655, GC_Mn, "\x03\xa9"},	// Arab Syrc                     
+    {0x0660, 0x0669, GC_Nd, "\x03\x1c\x8d"},	// Arab Thaa Yezi                
+    {0x0670, 0x0670, GC_Mn, "\x03\xa9"},	// Arab Syrc                     
+    {0x06D4, 0x06D4, GC_Po, "\x03\x97"},	// Arab Rohg                      (Not_XID)
+    {0x0966, 0x096F, GC_Nd, "\x08\x32\x43\x4e"},	// Deva Dogr Kthi Mahj           
+    {0x09E6, 0x09EF, GC_Nd, "\x05\x94\xa8"},	// Beng Cakm Sylo                
+    {0x0A66, 0x0A6F, GC_Nd, "\x0d\x5a"},	// Guru Mult                      (Uncommon_Use)
+    {0x0AE6, 0x0AEF, GC_Nd, "\x0c\x47"},	// Gujr Khoj                     
+    {0x0B83, 0x0B83, GC_Lo, "\x13\x16\x1a\x1b"},	// Knda Mlym Taml Telu           
     {0x0BE6, 0x0BF3, GC_Nd, "\x3a\x1a"},	// Gran Taml                      (Uncommon_Use)
-    {0x0CE6, 0x0CEF, GC_Nd, "\x13\x5c\x86"},	// Knda Nand Tutg
-    {0x1040, 0x1049, GC_Nd, "\x91\x17\xa7"},	// Cakm Mymr Tale
+    {0x0CE6, 0x0CEF, GC_Nd, "\x13\x5d\x89"},	// Knda Nand Tutg                
+    {0x1040, 0x1049, GC_Nd, "\x94\x17\xaa"},	// Cakm Mymr Tale                
     {0x10FB, 0x10FB, GC_Po, "\x0a\x38\x02"},	// Geor Glag Latn                 (Not_XID)
-    {0x16EB, 0x16ED, GC_Po, "\x71"},	// Runr                           (Exclusion Not_XID)
-    {0x1735, 0x1736, GC_Po, "\x28\x3d\x7d\x7c"},	// Buhd Hano Tagb Tglg            (Exclusion Not_XID)
-    {0x1802, 0x1803, GC_Po, "\x57\x6d"},	// Mong Phag                      (Exclusion Not_XID)
-    {0x1805, 0x1805, GC_Po, "\x57\x6d"},	// Mong Phag                      (Exclusion Not_XID)
+    {0x16EB, 0x16ED, GC_Po, "\x73"},	// Runr                           (Exclusion Not_XID)
+    {0x1735, 0x1736, GC_Po, "\x28\x3d\x80\x7f"},	// Buhd Hano Tagb Tglg            (Exclusion Not_XID)
+    {0x1802, 0x1803, GC_Po, "\x58\x6e"},	// Mong Phag                      (Exclusion Not_XID)
+    {0x1805, 0x1805, GC_Po, "\x58\x6e"},	// Mong Phag                      (Exclusion Not_XID)
     {0x1CD0, 0x1CD0, GC_Mn, "\x05\x08\x3a\x13"},	// Beng Deva Gran Knda            (Obsolete)
     {0x1CD1, 0x1CD1, GC_Mn, "\x08"},	// Deva                           (Obsolete)
     {0x1CD2, 0x1CD2, GC_Mn, "\x05\x08\x3a\x13"},	// Beng Deva Gran Knda            (Obsolete)
     {0x1CD3, 0x1CD3, GC_Po, "\x08\x3a\x13"},	// Deva Gran Knda                 (Obsolete Not_XID)
     {0x1CD4, 0x1CD4, GC_Mn, "\x08"},	// Deva                           (Obsolete)
-    {0x1CD5, 0x1CD5, GC_Mn, "\x05\x08\x9e\x1b\x82"},	// Beng Deva Newa Telu Tirh       (Obsolete)
+    {0x1CD5, 0x1CD5, GC_Mn, "\x05\x08\xa1\x1b\x85"},	// Beng Deva Newa Telu Tirh       (Obsolete)
     {0x1CD6, 0x1CD6, GC_Mn, "\x05\x08\x1b"},	// Beng Deva Telu                 (Obsolete)
-    {0x1CD7, 0x1CD7, GC_Mn, "\x08\x9e\x73"},	// Deva Newa Shrd                 (Obsolete)
-    {0x1CD8, 0x1CD8, GC_Mn, "\x05\x08\x9e\x1b"},	// Beng Deva Newa Telu            (Obsolete)
-    {0x1CD9, 0x1CD9, GC_Mn, "\x08\x73"},	// Deva Shrd                      (Obsolete)
+    {0x1CD7, 0x1CD7, GC_Mn, "\x08\xa1\x76"},	// Deva Newa Shrd                 (Obsolete)
+    {0x1CD8, 0x1CD8, GC_Mn, "\x05\x08\xa1\x1b"},	// Beng Deva Newa Telu            (Obsolete)
+    {0x1CD9, 0x1CD9, GC_Mn, "\x08\x76"},	// Deva Shrd                      (Obsolete)
     {0x1CDA, 0x1CDA, GC_Mn, "\x08\x13\x16\x18\x1a\x1b"},	// Deva Knda Mlym Orya Taml Telu  (Obsolete)
     {0x1CDB, 0x1CDB, GC_Mn, "\x08"},	// Deva                           (Obsolete)
-    {0x1CDC, 0x1CDD, GC_Mn, "\x08\x73"},	// Deva Shrd                      (Obsolete)
+    {0x1CDC, 0x1CDD, GC_Mn, "\x08\x76"},	// Deva Shrd                      (Obsolete)
     {0x1CDE, 0x1CDF, GC_Mn, "\x08"},	// Deva                           (Obsolete)
-    {0x1CE0, 0x1CE0, GC_Mn, "\x08\x73"},	// Deva Shrd                      (Obsolete)
+    {0x1CE0, 0x1CE0, GC_Mn, "\x08\x76"},	// Deva Shrd                      (Obsolete)
     {0x1CE1, 0x1CE1, GC_Mc, "\x05\x08"},	// Beng Deva                      (Obsolete)
-    {0x1CE2, 0x1CE2, GC_Mn, "\x08\x9e\x82"},	// Deva Newa Tirh                 (Obsolete)
+    {0x1CE2, 0x1CE2, GC_Mn, "\x08\xa1\x85"},	// Deva Newa Tirh                 (Obsolete)
     {0x1CE3, 0x1CE8, GC_Mn, "\x08"},	// Deva                           (Obsolete)
-    {0x1CE9, 0x1CE9, GC_Lo, "\x08\x5c\x9e"},	// Deva Nand Newa                 (Obsolete)
-    {0x1CEA, 0x1CEA, GC_Lo, "\x05\x08\x73"},	// Beng Deva Shrd                 (Obsolete)
-    {0x1CEB, 0x1CEB, GC_Lo, "\x08\x9e"},	// Deva Newa                      (Obsolete)
+    {0x1CE9, 0x1CE9, GC_Lo, "\x08\x5d\xa1"},	// Deva Nand Newa                 (Obsolete)
+    {0x1CEA, 0x1CEA, GC_Lo, "\x05\x08\x76"},	// Beng Deva Shrd                 (Obsolete)
+    {0x1CEB, 0x1CEB, GC_Lo, "\x08\xa1"},	// Deva Newa                      (Obsolete)
     {0x1CEC, 0x1CEC, GC_Lo, "\x08"},	// Deva                           (Obsolete)
-    {0x1CED, 0x1CED, GC_Mn, "\x05\x08\x9e\x73"},	// Beng Deva Newa Shrd            (Obsolete)
+    {0x1CED, 0x1CED, GC_Mn, "\x05\x08\xa1\x76"},	// Beng Deva Newa Shrd            (Obsolete)
     {0x1CEE, 0x1CF1, GC_Lo, "\x08"},	// Deva                           (Obsolete)
     {0x1CF3, 0x1CF3, GC_Lo, "\x08\x3a"},	// Deva Gran                      (Obsolete)
-    {0x1CF4, 0x1CF4, GC_Mn, "\x08\x3a\x13\x86"},	// Deva Gran Knda Tutg            (Obsolete)
-    {0x1CF5, 0x1CF6, GC_Lo, "\x05\x08"},	// Beng Deva                      (Obsolete)
-    {0x1CF7, 0x1CF7, GC_Mc, "\x05"},	// Beng                           (Obsolete)
+    {0x1CF4, 0x1CF4, GC_Mn, "\x08\x3a\x13\x89"},	// Deva Gran Knda Tutg            (Obsolete)
+    {0x1CF5, 0x1CF7, GC_Lo, "\x05"},	// Beng                           (Obsolete)
     {0x1CF8, 0x1CF9, GC_Mn, "\x08\x3a"},	// Deva Gran                      (Obsolete)
-    {0x1CFA, 0x1CFA, GC_Lo, "\x5c"},	// Nand                           (Exclusion)
+    {0x1CFA, 0x1CFA, GC_Lo, "\x5d"},	// Nand                           (Exclusion)
     {0x1DC0, 0x1DC1, GC_Mn, "\x0b"},	// Grek                           (Technical Obsolete)
-    {0x1DF8, 0x1DF8, GC_Mn, "\x07\x02\xa6"},	// Cyrl Latn Syrc
-    {0x1DFA, 0x1DFA, GC_Mn, "\xa6"},	// Syrc                           (Limited_Use Technical)
-    {0x202F, 0x202F, GC_Zs, "\x02\x57\x6d"},	// Latn Mong Phag                 (Not_NFKC)
-    {0x204F, 0x204F, GC_Po, "\x8c\x03"},	// Adlm Arab                      (Not_XID)
-    {0x205A, 0x205A, GC_Po, "\x29\x0a\x38\x60\x4b\x67"},	// Cari Geor Glag Hung Lyci Orkh  (Obsolete Not_XID)
-    {0x205D, 0x205D, GC_Po, "\x29\x0b\x60\x55"},	// Cari Grek Hung Mero            (Obsolete Not_XID)
-    {0x20F0, 0x20F0, GC_Mn, "\x08\x3a\x02"},	// Deva Gran Latn
+    {0x1DF8, 0x1DF8, GC_Mn, "\x07\x02\xa9"},	// Cyrl Latn Syrc                
+    {0x1DFA, 0x1DFA, GC_Mn, "\xa9"},	// Syrc                           (Limited_Use Technical)
+    {0x202F, 0x202F, GC_Zs, "\x02\x58\x6e"},	// Latn Mong Phag                 (Not_NFKC)
+    {0x204F, 0x204F, GC_Po, "\x8f\x03"},	// Adlm Arab                      (Not_XID)
+    {0x205A, 0x205A, GC_Po, "\x29\x0a\x38\x61\x4c\x68"},	// Cari Geor Glag Hung Lyci Orkh  (Obsolete Not_XID)
+    {0x205D, 0x205D, GC_Po, "\x29\x0b\x61\x56"},	// Cari Grek Hung Mero            (Obsolete Not_XID)
+    {0x20F0, 0x20F0, GC_Mn, "\x08\x3a\x02"},	// Deva Gran Latn                
     {0x2E17, 0x2E17, GC_Pd, "\x2c\x02"},	// Copt Latn                      (Not_XID)
-    {0x2E30, 0x2E30, GC_Po, "\x21\x67"},	// Avst Orkh                      (Exclusion Not_XID)
+    {0x2E30, 0x2E30, GC_Po, "\x21\x68"},	// Avst Orkh                      (Exclusion Not_XID)
     {0x2E3C, 0x2E3C, GC_Po, "\x33"},	// Dupl                           (Exclusion Not_XID)
-    {0x2E41, 0x2E41, GC_Po, "\x8c\x03\x60"},	// Adlm Arab Hung                 (Not_XID)
+    {0x2E41, 0x2E41, GC_Po, "\x8f\x03\x61"},	// Adlm Arab Hung                 (Not_XID)
     {0x2E43, 0x2E43, GC_Po, "\x07\x38"},	// Cyrl Glag                      (Not_XID)
-    {0x2FF0, 0x2FFF, GC_So, "\x0f\x81"},	// Hani Tang                      (Not_XID)
+    {0x2FF0, 0x2FFF, GC_So, "\x0f\x84"},	// Hani Tang                      (Not_XID)
     {0x3003, 0x3003, GC_Po, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Not_XID)
-    {0x3006, 0x3006, GC_Lo, "\x0f"},	// Hani
-    {0x300C, 0x3011, GC_Ps, "\x06\x0e\x0f\x11\x12\xad"},	// Bopo Hang Hani Hira Kana Yiii  (Not_XID)
+    {0x3006, 0x3006, GC_Lo, "\x0f"},	// Hani                          
+    {0x300C, 0x3011, GC_Ps, "\x06\x0e\x0f\x11\x12\xb0"},	// Bopo Hang Hani Hira Kana Yiii  (Not_XID)
     {0x3013, 0x3013, GC_So, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Not_XID)
-    {0x3014, 0x301B, GC_Ps, "\x06\x0e\x0f\x11\x12\xad"},	// Bopo Hang Hani Hira Kana Yiii  (Not_XID)
+    {0x3014, 0x301B, GC_Ps, "\x06\x0e\x0f\x11\x12\xb0"},	// Bopo Hang Hani Hira Kana Yiii  (Not_XID)
     {0x301C, 0x301F, GC_Pd, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Not_XID)
-    {0x302A, 0x302D, GC_Mn, "\x06\x0f"},	// Bopo Hani
+    {0x302A, 0x302D, GC_Mn, "\x06\x0f"},	// Bopo Hani                     
     {0x3030, 0x3030, GC_Pd, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Not_XID)
-    {0x3031, 0x3035, GC_Lm, "\x11\x12"},	// Hira Kana
+    {0x3031, 0x3035, GC_Lm, "\x11\x12"},	// Hira Kana                     
     {0x3037, 0x3037, GC_So, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Not_XID)
-    {0x303C, 0x303D, GC_Lo, "\x0f\x11\x12"},	// Hani Hira Kana
+    {0x303C, 0x303D, GC_Lo, "\x0f\x11\x12"},	// Hani Hira Kana                
     {0x303E, 0x303F, GC_So, "\x0f"},	// Hani                           (Not_XID)
     {0x3099, 0x309C, GC_Mn, "\x11\x12"},	// Hira Kana                      (Uncommon_Use)
-    {0x30A0, 0x30A0, GC_Pd, "\x11\x12"},	// Hira Kana
-    {0x30FB, 0x30FB, GC_Po, "\x06\x0e\x0f\x11\x12\xad"},	// Bopo Hang Hani Hira Kana Yiii
-    {0x30FC, 0x30FC, GC_Lm, "\x11\x12"},	// Hira Kana
+    {0x30A0, 0x30A0, GC_Pd, "\x11\x12"},	// Hira Kana                     
+    {0x30FB, 0x30FB, GC_Po, "\x06\x0e\x0f\x11\x12\xb0"},	// Bopo Hang Hani Hira Kana Yiii 
+    {0x30FC, 0x30FC, GC_Lm, "\x11\x12"},	// Hira Kana                     
     {0x3190, 0x319F, GC_So, "\x0f"},	// Hani                           (Not_XID)
     {0x31C0, 0x31E5, GC_So, "\x0f"},	// Hani                           (Not_XID)
-    {0x31EF, 0x31EF, GC_So, "\x0f\x81"},	// Hani Tang                      (Not_XID)
+    {0x31EF, 0x31EF, GC_So, "\x0f\x84"},	// Hani Tang                      (Not_XID)
     {0x3220, 0x3247, GC_No, "\x0f"},	// Hani                           (Not_NFKC)
     {0x3280, 0x32B0, GC_No, "\x0f"},	// Hani                           (Not_NFKC)
     {0x32C0, 0x32CB, GC_So, "\x0f"},	// Hani                           (Not_NFKC)
@@ -795,28 +823,31 @@ const struct scx scx_list[] = {
     {0x33E0, 0x33FE, GC_So, "\x0f"},	// Hani                           (Not_NFKC)
     {0xA66F, 0xA66F, GC_Mn, "\x07\x38"},	// Cyrl Glag                      (Uncommon_Use)
     {0xA700, 0xA707, GC_Sk, "\x0f\x02"},	// Hani Latn                      (Obsolete Not_XID)
-    {0xA8F1, 0xA8F1, GC_Mn, "\x05\x08\x86"},	// Beng Deva Tutg                 (Obsolete)
+    {0xA8F1, 0xA8F1, GC_Mn, "\x05\x08\x89"},	// Beng Deva Tutg                 (Obsolete)
     {0xA8F3, 0xA8F3, GC_Lo, "\x08\x1a"},	// Deva Taml                      (Obsolete)
-    {0xA92E, 0xA92E, GC_Po, "\x96\x02\x17"},	// Kali Latn Mymr                 (Not_XID)
-    {0xA9CF, 0xA9CF, GC_Lm, "\x27\x95"},	// Bugi Java                      (Limited_Use Uncommon_Use)
-    {0xFD3E, 0xFD3F, GC_Pe, "\x03\x9f"},	// Arab Nkoo                      (Technical Not_XID)
+    {0xA92E, 0xA92E, GC_Po, "\x99\x02\x17"},	// Kali Latn Mymr                 (Not_XID)
+    {0xA9CF, 0xA9CF, GC_Lm, "\x27\x98"},	// Bugi Java                      (Limited_Use Uncommon_Use)
+    {0xFD3E, 0xFD3F, GC_Pe, "\x03\xa2"},	// Arab Nkoo                      (Technical Not_XID)
     {0xFDF2, 0xFDF2, GC_Lo, "\x03\x1c"},	// Arab Thaa                      (Not_NFKC)
     {0xFDFD, 0xFDFD, GC_So, "\x03\x1c"},	// Arab Thaa                      (Technical Not_XID)
     {0xFE45, 0xFE46, GC_Po, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Technical Not_XID)
-    {0xFF61, 0xFF65, GC_Po, "\x06\x0e\x0f\x11\x12\xad"},	// Bopo Hang Hani Hira Kana Yiii  (Not_NFKC)
+    {0xFF61, 0xFF65, GC_Po, "\x06\x0e\x0f\x11\x12\xb0"},	// Bopo Hang Hani Hira Kana Yiii  (Not_NFKC)
     {0xFF70, 0xFF70, GC_Lm, "\x11\x12"},	// Hira Kana                      (Not_NFKC)
     {0xFF9E, 0xFF9F, GC_Lm, "\x11\x12"},	// Hira Kana                      (Not_NFKC)
-    {0x10100, 0x10101, GC_Po, "\x2f\x2e\x4a"},	// Cpmn Cprt Linb                 (Exclusion Not_XID)
-    {0x10102, 0x10102, GC_Po, "\x2e\x4a"},	// Cprt Linb                      (Exclusion Not_XID)
-    {0x10107, 0x10133, GC_No, "\x2e\x49\x4a"},	// Cprt Lina Linb                 (Exclusion Not_XID)
-    {0x10137, 0x1013F, GC_So, "\x2e\x4a"},	// Cprt Linb                      (Exclusion Not_XID)
+    {0x10100, 0x10101, GC_Po, "\x2f\x2e\x4b"},	// Cpmn Cprt Linb                 (Exclusion Not_XID)
+    {0x10102, 0x10102, GC_Po, "\x2e\x4b"},	// Cprt Linb                      (Exclusion Not_XID)
+    {0x10107, 0x10133, GC_No, "\x2e\x4a\x4b"},	// Cprt Lina Linb                 (Exclusion Not_XID)
+    {0x10137, 0x1013F, GC_So, "\x2e\x4b"},	// Cprt Linb                      (Exclusion Not_XID)
     {0x102E0, 0x102FB, GC_Mn, "\x03\x2c"},	// Arab Copt                      (Obsolete)
-    {0x10AF2, 0x10AF2, GC_Po, "\x4f\x68"},	// Mani Ougr                      (Exclusion Not_XID)
-    {0x11301, 0x11301, GC_Mn, "\x3a\x1a"},	// Gran Taml
-    {0x11303, 0x11303, GC_Mc, "\x3a\x1a"},	// Gran Taml
+    {0x10AF2, 0x10AF2, GC_Po, "\x50\x69"},	// Mani Ougr                      (Exclusion Not_XID)
+    {0x11301, 0x11301, GC_Mn, "\x3a\x1a"},	// Gran Taml                     
+    {0x11303, 0x11303, GC_Mc, "\x3a\x1a"},	// Gran Taml                     
     {0x1133B, 0x1133C, GC_Mn, "\x3a\x1a"},	// Gran Taml                      (Uncommon_Use)
     {0x11FD0, 0x11FD1, GC_No, "\x3a\x1a"},	// Gran Taml                      (Not_XID)
     {0x11FD3, 0x11FD3, GC_No, "\x3a\x1a"},	// Gran Taml                      (Not_XID)
+    {0x12550, 0x12586, GC_Nl, "\x70\x2d"},	// Pcun Xsux                      (Exclusion)
+    {0x1258C, 0x1258D, GC_Nl, "\x70\x2d"},	// Pcun Xsux                      (Exclusion)
+    {0x1259A, 0x125A7, GC_Nl, "\x70\x2d"},	// Pcun Xsux                      (Exclusion)
     {0x1BCA0, 0x1BCA3, GC_Cf, "\x33"},	// Dupl                           (Default_Ignorable)
     {0x1D360, 0x1D371, GC_No, "\x0f"},	// Hani                           (Not_XID)
     {0x1F250, 0x1F251, GC_So, "\x0f"},	// Hani                           (Not_NFKC)
@@ -895,117 +926,120 @@ const char *const all_scripts[] = {
     "Imperial_Aramaic",	// 63
     "Inscriptional_Pahlavi",	// 64
     "Inscriptional_Parthian",	// 65
-    "Kaithi",	// 66
-    "Kawi",	// 67
-    "Kharoshthi",	// 68
-    "Khitan_Small_Script",	// 69
-    "Khojki",	// 70
-    "Khudawadi",	// 71
-    "Kirat_Rai",	// 72
-    "Linear_A",	// 73
-    "Linear_B",	// 74
-    "Lycian",	// 75
-    "Lydian",	// 76
-    "Mahajani",	// 77
-    "Makasar",	// 78
-    "Manichaean",	// 79
-    "Marchen",	// 80
-    "Masaram_Gondi",	// 81
-    "Medefaidrin",	// 82
-    "Mende_Kikakui",	// 83
-    "Meroitic_Cursive",	// 84
-    "Meroitic_Hieroglyphs",	// 85
-    "Modi",	// 86
-    "Mongolian",	// 87
-    "Mro",	// 88
-    "Multani",	// 89
-    "Nabataean",	// 90
-    "Nag_Mundari",	// 91
-    "Nandinagari",	// 92
-    "Nushu",	// 93
-    "Ogham",	// 94
-    "Ol_Onal",	// 95
-    "Old_Hungarian",	// 96
-    "Old_Italic",	// 97
-    "Old_North_Arabian",	// 98
-    "Old_Permic",	// 99
-    "Old_Persian",	// 100
-    "Old_Sogdian",	// 101
-    "Old_South_Arabian",	// 102
-    "Old_Turkic",	// 103
-    "Old_Uyghur",	// 104
-    "Osmanya",	// 105
-    "Pahawh_Hmong",	// 106
-    "Palmyrene",	// 107
-    "Pau_Cin_Hau",	// 108
-    "Phags_Pa",	// 109
-    "Phoenician",	// 110
-    "Psalter_Pahlavi",	// 111
-    "Rejang",	// 112
-    "Runic",	// 113
-    "Samaritan",	// 114
-    "Sharada",	// 115
-    "Shavian",	// 116
-    "Siddham",	// 117
-    "Sidetic",	// 118
-    "SignWriting",	// 119
-    "Sogdian",	// 120
-    "Sora_Sompeng",	// 121
-    "Soyombo",	// 122
-    "Sunuwar",	// 123
-    "Tagalog",	// 124
-    "Tagbanwa",	// 125
-    "Tai_Yo",	// 126
-    "Takri",	// 127
-    "Tangsa",	// 128
-    "Tangut",	// 129
-    "Tirhuta",	// 130
-    "Todhri",	// 131
-    "Tolong_Siki",	// 132
-    "Toto",	// 133
-    "Tulu_Tigalari",	// 134
-    "Ugaritic",	// 135
-    "Vithkuqi",	// 136
-    "Warang_Citi",	// 137
-    "Yezidi",	// 138
-    "Zanabazar_Square",	// 139
+    "Jurchen",	// 66
+    "Kaithi",	// 67
+    "Kawi",	// 68
+    "Kharoshthi",	// 69
+    "Khitan_Small_Script",	// 70
+    "Khojki",	// 71
+    "Khudawadi",	// 72
+    "Kirat_Rai",	// 73
+    "Linear_A",	// 74
+    "Linear_B",	// 75
+    "Lycian",	// 76
+    "Lydian",	// 77
+    "Mahajani",	// 78
+    "Makasar",	// 79
+    "Manichaean",	// 80
+    "Marchen",	// 81
+    "Masaram_Gondi",	// 82
+    "Medefaidrin",	// 83
+    "Mende_Kikakui",	// 84
+    "Meroitic_Cursive",	// 85
+    "Meroitic_Hieroglyphs",	// 86
+    "Modi",	// 87
+    "Mongolian",	// 88
+    "Mro",	// 89
+    "Multani",	// 90
+    "Nabataean",	// 91
+    "Nag_Mundari",	// 92
+    "Nandinagari",	// 93
+    "Nushu",	// 94
+    "Ogham",	// 95
+    "Ol_Onal",	// 96
+    "Old_Hungarian",	// 97
+    "Old_Italic",	// 98
+    "Old_North_Arabian",	// 99
+    "Old_Permic",	// 100
+    "Old_Persian",	// 101
+    "Old_Sogdian",	// 102
+    "Old_South_Arabian",	// 103
+    "Old_Turkic",	// 104
+    "Old_Uyghur",	// 105
+    "Osmanya",	// 106
+    "Pahawh_Hmong",	// 107
+    "Palmyrene",	// 108
+    "Pau_Cin_Hau",	// 109
+    "Phags_Pa",	// 110
+    "Phoenician",	// 111
+    "Proto_Cuneiform",	// 112
+    "Psalter_Pahlavi",	// 113
+    "Rejang",	// 114
+    "Runic",	// 115
+    "Samaritan",	// 116
+    "Seal",	// 117
+    "Sharada",	// 118
+    "Shavian",	// 119
+    "Siddham",	// 120
+    "Sidetic",	// 121
+    "SignWriting",	// 122
+    "Sogdian",	// 123
+    "Sora_Sompeng",	// 124
+    "Soyombo",	// 125
+    "Sunuwar",	// 126
+    "Tagalog",	// 127
+    "Tagbanwa",	// 128
+    "Tai_Yo",	// 129
+    "Takri",	// 130
+    "Tangsa",	// 131
+    "Tangut",	// 132
+    "Tirhuta",	// 133
+    "Todhri",	// 134
+    "Tolong_Siki",	// 135
+    "Toto",	// 136
+    "Tulu_Tigalari",	// 137
+    "Ugaritic",	// 138
+    "Vithkuqi",	// 139
+    "Warang_Citi",	// 140
+    "Yezidi",	// 141
+    "Zanabazar_Square",	// 142
     // Limited Use Scripts
     // https://www.unicode.org/reports/tr31/#Table_Limited_Use_Scripts
-    "Adlam",	// 140
-    "Balinese",	// 141
-    "Bamum",	// 142
-    "Batak",	// 143
-    "Canadian_Aboriginal",	// 144
-    "Chakma",	// 145
-    "Cham",	// 146
-    "Cherokee",	// 147
-    "Hanifi_Rohingya",	// 148
-    "Javanese",	// 149
-    "Kayah_Li",	// 150
-    "Lepcha",	// 151
-    "Limbu",	// 152
-    "Lisu",	// 153
-    "Mandaic",	// 154
-    "Meetei_Mayek",	// 155
-    "Miao",	// 156
-    "New_Tai_Lue",	// 157
-    "Newa",	// 158
-    "Nko",	// 159
-    "Nyiakeng_Puachue_Hmong",	// 160
-    "Ol_Chiki",	// 161
-    "Osage",	// 162
-    "Saurashtra",	// 163
-    "Sundanese",	// 164
-    "Syloti_Nagri",	// 165
-    "Syriac",	// 166
-    "Tai_Le",	// 167
-    "Tai_Tham",	// 168
-    "Tai_Viet",	// 169
-    "Tifinagh",	// 170
-    "Vai",	// 171
-    "Wancho",	// 172
-    "Yi",	// 173
-    "Unknown",	// 174
+    "Adlam",	// 143
+    "Balinese",	// 144
+    "Bamum",	// 145
+    "Batak",	// 146
+    "Canadian_Aboriginal",	// 147
+    "Chakma",	// 148
+    "Cham",	// 149
+    "Cherokee",	// 150
+    "Hanifi_Rohingya",	// 151
+    "Javanese",	// 152
+    "Kayah_Li",	// 153
+    "Lepcha",	// 154
+    "Limbu",	// 155
+    "Lisu",	// 156
+    "Mandaic",	// 157
+    "Meetei_Mayek",	// 158
+    "Miao",	// 159
+    "New_Tai_Lue",	// 160
+    "Newa",	// 161
+    "Nko",	// 162
+    "Nyiakeng_Puachue_Hmong",	// 163
+    "Ol_Chiki",	// 164
+    "Osage",	// 165
+    "Saurashtra",	// 166
+    "Sundanese",	// 167
+    "Syloti_Nagri",	// 168
+    "Syriac",	// 169
+    "Tai_Le",	// 170
+    "Tai_Tham",	// 171
+    "Tai_Viet",	// 172
+    "Tifinagh",	// 173
+    "Vai",	// 174
+    "Wancho",	// 175
+    "Yi",	// 176
+    "Unknown",	// 177
     // clang-format on
 };
 

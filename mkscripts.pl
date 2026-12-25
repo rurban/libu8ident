@@ -89,9 +89,7 @@ close $CONFUS;
 
 open my $IDTYPE, "<", $idtype or die "$idtype $!";
 while (<$IDTYPE>) {
-  if (/^#\tIdentifier_Type:/) { $started++; }
-  next unless $started;
-  if (/^([0-9A-F]{4,5})\.\.([0-9A-F]{4,5})\s+; ([\w ]+)\s+#/) {
+  if (/^([0-9A-F]{4,5})\.\.([0-9A-F]{4,5})\s+; ([\w ]+?)\s+#/) {
     ($from, $to, $id) = (hex($1), hex($2), $3);
     # IdType bugs with confusable Technical ǀ ǁ ǂ ǃ => Exclusion
     if ($from == 0x1C0 && $to == 0x1C3) {
@@ -109,7 +107,7 @@ while (<$IDTYPE>) {
     push @IDTYPES, [$from, $to, $id];
     # TODO match from-to with @SC ranges
   }
-  elsif (/^([0-9A-F]{4,5})\s+; ([\w ]+)\s+#/) {
+  elsif (/^([0-9A-F]{4,5})\s+; ([\w ]+?)\s+#/) {
     ($from, $id) = (hex($1), $2);
     if ($id eq 'Technical' && $GCONFUS{$from}) {
       $id = 'Technical Exclusion';
@@ -578,11 +576,14 @@ print $H <<"EOF";
 
 EOF
 my $structs = <<'EOF';
+#ifndef _STRUCT_SC_DEFINED
+#define _STRUCT_SC_DEFINED
 struct sc {
   uint32_t from;
   uint32_t to;
   enum u8id_sc scr;
 };
+#endif
 
 struct scx {
   uint32_t from;
@@ -591,10 +592,13 @@ struct scx {
   const char *scx; // indices into sc
 };
 
+#ifndef _STRUCT_RANGE_BOOL_DEFINED
+#define _STRUCT_RANGE_BOOL_DEFINED
 struct range_bool {
   uint32_t from;
   uint32_t to;
 };
+#endif
 
 struct range_short {
   uint32_t from;
@@ -652,7 +656,7 @@ struct range_bool16 {
 EOF
 
 $i = 0;
-my $defines = "enum u8id_sc {\n";
+my $defines = "#ifndef U8ID_SC_ENUM\n#define U8ID_SC_ENUM\nenum u8id_sc {\n";
 $defines .= "// clang-format off\n";
 $defines .= "#define FIRST_RECOMMENDED_SCRIPT 0\n";
 for my $sc (@recommended) {
@@ -700,6 +704,7 @@ extern const char *const all_scripts[];
 EOF
 $defines .= "  // clang-format on\n";
 $defines .= "};\n";
+$defines .= "#endif /* U8ID_SC_ENUM */\n";
 print $H $defines;
 
 print $H $structs;
