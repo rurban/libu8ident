@@ -113,7 +113,9 @@ U8ID_EXTERN void u8ident_set_maxlength(unsigned maxlen);
    avoid mixups. */
 U8ID_EXTERN u8id_ctx_t u8ident_new_ctx(void);
 
-/* Changes to the context previously generated with `u8ident_new_ctx`. */
+/* Changes to the context previously generated with `u8ident_new_ctx`, or
+   with 0 to the default context. All other contexts are kept.
+   Returns -1 if there is no such context. */
 U8ID_EXTERN int u8ident_set_ctx(u8id_ctx_t ctx);
 
 /* Optionally adds a script to the context, if it's known or declared
@@ -144,8 +146,11 @@ U8ID_EXTERN int u8ident_add_script(uint8_t script);
 U8ID_EXTERN uint8_t u8ident_get_script(const uint32_t cp);
 U8ID_EXTERN const char *u8ident_script_name(const int scr);
 
-/* Deletes the context generated with `u8ident_new_ctx`. This is
-   optional, all remaining contexts are deleted by `u8ident_free` */
+/* Deletes the context generated with `u8ident_new_ctx`, and only this one.
+   Returns -1 if there is no such context. Deleting the current context
+   changes to the context in which it was generated, deleting the default
+   context 0 forgets its scripts. This is optional, all remaining contexts
+   are deleted by `u8ident_free` */
 U8ID_EXTERN int u8ident_free_ctx(u8id_ctx_t ctx);
 /* Create a deep copy of the current context.  See `u8ident_new_ctx` */
 U8ID_EXTERN u8id_ctx_t u8ident_copy_ctx(void);
@@ -244,6 +249,11 @@ enum u8id_errors {
     outnorm is set to a fresh normalized string if valid and non-NULL.
     Pass NULL for outnorm if you only need the pass/fail result: then
     nothing is allocated and there is nothing to free (fixes #19).
+
+    The identifier is checked in its normalized form, canonically
+    equivalent identifiers get the same result. Only its characters must
+    be in the TR31 set before the normalization too.
+    Only the scripts of a valid identifier are remembered in the context.
 
   Note that in the check we explicitly allow the Latin confusables: 0 1 I `
   i.e. U+30, U+31, U+49, U+60

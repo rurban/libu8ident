@@ -601,6 +601,8 @@ static inline uint8_t _combin_class(uint32_t cp) {
     return 0;
 }
 
+U8ID_LOCAL uint8_t u8ident_ccc(const uint32_t cp) { return _combin_class(cp); }
+
 /**
  * @def u8id_reorder_s(dest,dmax,src,len)
  *    Reorder all decomposed sequences in a UTF-8 string to NFD,

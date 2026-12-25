@@ -6,11 +6,11 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <limits.h>
 #include <assert.h>
 #include "u8id_private.h"
 #include <u8ident.h>
 #include "u8idscr.h"
-#include "mark.h"
 #ifdef HAVE_CROARING
 #  include "u8idroar.h"
 #endif
@@ -75,7 +75,6 @@ static struct func_tr31_s tr31_funcs[] = {
 */
 U8ID_EXTERN int u8ident_init(enum u8id_profile profile, enum u8id_norm norm,
                         unsigned options) {
-  u8ident_free(); // clear and reset the ctx
   if (options > 1023)
     return -1;
   if (profile < U8ID_PROFILE_1 || profile > U8ID_PROFILE_TR39_4)
@@ -109,6 +108,7 @@ U8ID_EXTERN int u8ident_init(enum u8id_profile profile, enum u8id_norm norm,
     return -1;
 #  endif
 #endif
+  u8ident_free(); // delete all contexts
   s_u8id_norm = norm;
 
 #if defined U8ID_PROFILE_TR39
@@ -152,68 +152,6 @@ U8ID_EXTERN void u8ident_set_maxlength(unsigned maxlen) {
 }
 
 unsigned u8ident_maxlength(void) { return s_maxlen; }
-
-/* check if the script sc is in the SCX list */
-bool in_SCX(const enum u8id_sc scr, const char *scx) {
-  unsigned char *x = (unsigned char *)scx;
-  while (*x) {
-    if (*x == (unsigned char)scr)
-      return true;
-    x++;
-  }
-  return false;
-}
-
-static bool nsm_has_base(const wchar_t *letters, const uint32_t base_cp) {
-  if (sizeof(wchar_t) > 2 || base_cp <= UINT16_MAX)
-    return wcschr(letters, (wchar_t)base_cp) != NULL;
-  if (base_cp > 0x10FFFF)
-    return false;
-
-  // Windows wchar_t strings encode supplementary code points as UTF-16.
-  const uint32_t supplementary = base_cp - 0x10000;
-  const wchar_t high = (wchar_t)(0xD800 + (supplementary >> 10));
-  const wchar_t low = (wchar_t)(0xDC00 + (supplementary & 0x3FF));
-  const wchar_t *p = letters;
-  while ((p = wcschr(p, high))) {
-    if (p[1] == low)
-      return true;
-    p++;
-  }
-  return false;
-}
-
-/* TR39#5.5 "Forbid sequences of base character + nonspacing mark that look the
-   same as or confusingly similar to the base character alone", like i + DOT
-   ABOVE  */
-/* Also forbid non-spacing marks with base chars already including the
-   non-spacing mark, like Ä with DIAERESIS.
- */
-bool nsm_check(const uint32_t base_cp, const uint32_t cp) {
-  if (cp == 0x307 && (base_cp == 'i' || base_cp == 0x131 // dotless i
-                      || base_cp == 0x237                // dotless j
-                      || base_cp == 0x25F     // dotless j with stroke
-                      || base_cp == 0x284     // dotless j with stroke and hook
-                      || base_cp == 0x1DA1    // dotless j with stroke
-                      || base_cp == 0x10798   // dotless i
-                      || base_cp == 0x1D6A4   // dotless j
-                      || base_cp == 0x1D645)) // dotless j
-    return false;
-  // Todo: check the 10 different STROKE Mn's: SHORT BAR OVERLAY, LONG BAR
-  // OVERLAY, LIGHT CENTRALIZATION STROKE BELOW, STRONG CENTRALIZATION STROKE
-  // BELOW, ...
-
-  for (unsigned i = 0; i < ARRAY_SIZE(nsm_letters); i++) {
-    const struct nsm_ws *l = &nsm_letters[i];
-    if (l->nsm > cp)
-      break;
-    if (l->nsm != cp)
-      continue;
-    if (nsm_has_base(l->letters, base_cp))
-      return false;
-  }
-  return true;
-}
 
 #if U8ID_TR31 == 3 /* TR39: provide dec_utf8 and u8ident_normalize inline */
 #include <errno.h>
@@ -280,118 +218,194 @@ U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
 }
 #endif /* U8ID_TR31 == 3 */
 
-/* Latin is about to be added to a context which already has other scripts.
-   Apply the same mixed-script rules as when adding those scripts after
-   Latin, so that the result does not depend on the order of the scripts
-   ("xаbc" vs "аbcx"). Only reached with profiles 2, 3, 4 and TR39_4.
-   GREEK_CONFUS_CP is a Greek codepoint confusable with Latin seen before. */
-static enum u8id_errors u8ident_check_latin_after(const struct ctx_t *ctx,
-                                                  uint32_t greek_confus_cp) {
-  const uint8_t *u8p = (ctx->count > 8) ? ctx->u8p : ctx->scr8;
-  int other = 0;
-  // A compile-time U8ID_PROFILE overrides the runtime profile.
-#ifdef U8ID_PROFILE
-  const enum u8id_profile s_u8id_profile = (enum u8id_profile)U8ID_PROFILE;
+/* TR39 is not normalized: only with its marks in canonical order an
+   identifier is in NFC. */
+#if U8ID_TR31 == 3 && !defined NO_UNITR39
+#  define CHECK_CCC 1
+#else
+#  define CHECK_CCC 0
 #endif
-  if (s_u8id_profile >= U8ID_PROFILE_5 &&
-      s_u8id_profile != U8ID_PROFILE_TR39_4)
-    return U8ID_EOK;
-  for (int i = 0; i < ctx->count; i++) {
-    switch (u8p[i]) {
-    case SC_Bopomofo:
-    case SC_Han:
-    case SC_Hiragana:
-    case SC_Katakana:
-      // allowed CJK combinations with Latin
-      if (s_u8id_profile == U8ID_PROFILE_2)
-        return U8ID_ERR_SCRIPTS;
-      break;
-    case SC_Cyrillic:
-      return U8ID_ERR_SCRIPTS;
-    case SC_Greek:
-      if (s_u8id_profile != U8ID_PROFILE_TR39_4)
-        return U8ID_ERR_SCRIPTS;
-      if (greek_confus_cp)
-        return U8ID_ERR_CONFUS;
-      other++;
-      break;
-    default:
-      if (s_u8id_profile == U8ID_PROFILE_2 ||
-          s_u8id_profile == U8ID_PROFILE_3)
-        return U8ID_ERR_SCRIPTS;
-      other++;
-    }
-  }
-  // Latin with not more than one other
-  return other > 1 ? U8ID_ERR_SCRIPTS : U8ID_EOK;
+
+/* The profile of the script checks.
+   A compile-time U8ID_PROFILE overrides the runtime profile. */
+#ifdef U8ID_PROFILE
+#  define PROFILE ((enum u8id_profile)U8ID_PROFILE)
+#else
+#  define PROFILE s_u8id_profile
+#endif
+
+/* Decodes the next character at *sp. False if it is ill-formed, or not
+   complete before e. */
+static inline bool u8ident_next_cp(char **sp, const char *e, uint32_t *cp) {
+  const unsigned char c = (unsigned char)**sp;
+  const int len = c < 0x80   ? 1
+                  : c < 0xC0 ? 0
+                  : c < 0xE0 ? 2
+                  : c < 0xF0 ? 3
+                  : c < 0xF8 ? 4
+                             : 0;
+  if (unlikely(!len || len > e - *sp))
+    return false;
+  *cp = dec_utf8(sp);
+  return true;
 }
 
-/* Two variants to check if this identifier is valid. The second avoids
-   a strlen call.
-*/
-static enum u8id_errors u8ident_check_buf_impl(const char *buf, const int bufsz,
-                                          char **outnorm) {
+/* The TR31 set of identifier characters. Defaults to XID (0) */
+static inline enum xid_e u8ident_xid(void) {
+  const unsigned xid_mask = s_u8id_options & U8ID_TR31_MASK;
+  return xid_mask > 64 ? (enum xid_e)(xid_mask - 64) : XID;
+}
+
+/* The profiles which restrict the scripts and the marks */
+static inline bool u8ident_is_restricted(const enum u8id_profile profile) {
+  return profile < U8ID_PROFILE_5 || profile == U8ID_PROFILE_TR39_4;
+}
+
+#ifndef DISABLE_CHECK_XID
+/* CP is not in the TR31 set of identifier characters. If this set has only
+   the Recommended scripts, the reason may be its script. */
+static enum u8id_errors u8ident_err_xid(const uint32_t cp, const enum xid_e xid,
+                                        const bool restricted) {
+  if (restricted && (xid == ALLOWED || xid == TR39)) {
+    const uint8_t scr = u8ident_get_script(cp);
+    if (scr >= FIRST_EXCLUDED_SCRIPT && scr < SC_Unknown)
+      return U8ID_ERR_SCRIPT;
+  }
+  return U8ID_ERR_XID;
+}
+
+/* May CP start an identifier? With hardcoded TR31 funcs via static functions
+   (inlinable) */
+static inline bool u8ident_is_start(const uint32_t cp, func_tr31 *id_start) {
+#  if !defined U8ID_TR31
+  return (*id_start)(cp);
+#  else
+  (void)id_start;
+#    if U8ID_TR31 == ALLOWED
+  return isALLOWED_start(cp);
+#    elif U8ID_TR31 == ASCII
+  return isASCII_start(cp);
+#    elif U8ID_TR31 == TR39
+  return isTR39_start(cp);
+#    elif U8ID_TR31 == C23
+  return isC23_start(cp);
+#    elif U8ID_TR31 == C11
+  return isC11_start(cp);
+#    elif U8ID_TR31 == XID
+  return isXID_start(cp);
+#    elif U8ID_TR31 == ID
+  return isID_start(cp);
+#    elif U8ID_TR31 == ALLUTF8
+  return isALLUTF8_start(cp);
+#    else
+  return (*id_start)(cp);
+#    endif
+#  endif
+}
+
+#  if U8ID_TR31 != 3 /* != TR39 */
+/* Checks only the characters of the identifier, which is not normalized:
+   they must be in the TR31 set, as the characters of its normalized form. */
+static enum u8id_errors u8ident_check_xid(const char *buf, const int bufsz) {
+  struct ctx_t *ctx = u8ident_ctx();
+  char *s = (char *)buf;
+  const char *e = &buf[bufsz];
+  const enum u8id_profile profile = PROFILE;
+  const enum xid_e xid = u8ident_xid();
+  func_tr31 *id_start = tr31_funcs[xid].start;
+  func_tr31 *id_cont = tr31_funcs[xid].cont;
+  bool is_first = true;
+  uint32_t cp = 0;
+  while (s < e && *s) {
+    if (unlikely(!u8ident_next_cp(&s, e, &cp))) {
+      ctx->last_cp = 0;
+      return U8ID_ERR_ENCODING;
+    }
+    if (unlikely(is_first ? !u8ident_is_start(cp, id_start)
+                          : !(*id_cont)(cp) && !(*id_start)(cp))) {
+      ctx->last_cp = cp;
+      return u8ident_err_xid(cp, xid, u8ident_is_restricted(profile));
+    }
+    // as in u8ident_check_buf_impl
+    if ((profile == U8ID_PROFILE_6 || profile == U8ID_PROFILE_C11_6) &&
+        xid != ALLOWED)
+      return U8ID_EOK;
+    is_first = false;
+  }
+  // The normalization may change a medial form
+  if (!is_first && u8ident_is_MEDIAL(cp)) {
+    ctx->last_cp = cp;
+    return U8ID_ERR_XID;
+  }
+  return U8ID_EOK;
+}
+#  endif
+#endif
+
+/* Checks the characters, marks and scripts of the identifier, which is
+   normalized, and adds its scripts to the context.
+   Without CHECK_TR31 the characters were already checked before a
+   decomposition, and need not be in the TR31 set. */
+static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
+                                               const char *buf,
+                                               const int bufsz,
+                                               const bool check_tr31) {
   int ret = U8ID_EOK;
   char *s = (char *)buf;
   const char *e = (char *)&buf[bufsz];
-#if U8ID_TR31 != 3 /* != TR39 */
-  bool need_normalize = false;
-#endif
-  struct ctx_t *ctx = u8ident_ctx();
+  const enum u8id_profile profile = PROFILE;
+  const bool restricted = u8ident_is_restricted(profile);
+  const enum xid_e xid = u8ident_xid();
   enum u8id_sc scr;
-  enum u8id_sc basesc = SC_Unknown;
-  const unsigned xid_mask = s_u8id_options & U8ID_TR31_MASK;
-  // default to XID (0)
-  const enum xid_e xid = xid_mask > 64 ? xid_mask - 64 : XID;
-#if U8ID_TR31 == 3 /* TR39 */
-  (void)outnorm;
+  enum u8id_sc basesc = SC_Unknown; // of the last character with a script
+  uint32_t cp = 0, prev_cp = 0, base_cp = 0;
+  int seq_mn = 0;
+#ifdef HAVE_CONFUS
+  uint32_t greek_confus_cp = 0;
 #endif
-  char *scx = NULL;
+#if U8ID_TR31 == 3 && !defined NO_UNITR39
+  uint8_t prev_ccc = 0;
+#endif
   assert(xid >= 0 && xid <= LAST_XID_E);
 #ifndef DISABLE_CHECK_XID
 #  if (defined(__GNUC__) && ((__GNUC__ * 100) + __GNUC_MINOR__) >= 460)
   _Static_assert(ARRAY_SIZE(tr31_funcs) == LAST_XID_E + 1,
                  "Invalid tr31_funcs[] size");
 #  endif
-#endif
-  uint32_t prev_cp = 0, base_cp = 0, greek_confus_cp = 0;
-  int seq_mn = 0;
-  uint32_t cp = dec_utf8(&s);
-
-#ifndef DISABLE_CHECK_XID
   func_tr31 *id_start = tr31_funcs[xid].start;
   func_tr31 *id_cont = tr31_funcs[xid].cont;
-  // hardcoded TR31 funcs via static functions (inlinable)
-  if
-#  if !defined U8ID_TR31
-      (unlikely(!(*id_start)(cp)))
-#  elif U8ID_TR31 == ALLOWED
-      (unlikely(!isALLOWED_start(cp)))
-#  elif U8ID_TR31 == ASCII
-      (unlikely(!isASCII_start(cp)))
-#  elif U8ID_TR31 == TR39
-      (unlikely(!isTR39_start(cp)))
-#  elif U8ID_TR31 == C23
-      (unlikely(!isC23_start(cp)))
-#  elif U8ID_TR31 == C11
-      (unlikely(!isC11_start(cp)))
-#  elif U8ID_TR31 == XID
-      (unlikely(!isXID_start(cp)))
-#  elif U8ID_TR31 == ID
-      (unlikely(!isID_start(cp)))
-#  elif U8ID_TR31 == ALLUTF8
-      (unlikely(!isALLUTF8_start(cp)))
-#  else
-      (unlikely(!(*id_start)(cp)))
-#  endif
-  {
-    ctx->last_cp = cp;
+#endif
+
+  if (unlikely(bufsz <= 0)) {
+    ctx->last_cp = 0;
     return U8ID_ERR_XID;
   }
+  if (unlikely(!u8ident_next_cp(&s, e, &cp))) {
+    ctx->last_cp = 0;
+    return U8ID_ERR_ENCODING;
+  }
+
+#ifndef DISABLE_CHECK_XID
+  if (unlikely(check_tr31 && !u8ident_is_start(cp, id_start))) {
+    ctx->last_cp = cp;
+    return u8ident_err_xid(cp, xid, restricted);
+  }
+  // The Allowed set has the combining marks, but without a base they cannot
+  // start an identifier. In no profile.
+  if (unlikely(xid == ALLOWED && cp >= 0x300 && u8ident_is_MARK(cp))) {
+    ctx->last_cp = cp;
+    return U8ID_ERR_COMBINE;
+  }
+#else
+  (void)check_tr31;
 #endif
   bool has_latin = u8ident_has_script_ctx(SC_Latin, ctx);
 
-  do {
+  for (;;) {
+    const char *scx = NULL; // the Script_Extensions
+    bool has_sc, is_mark = false, nonspacing = false;
+    // profile 5 only checks the marks with Script_Extensions
+    bool mark_rules = restricted;
 
 #ifdef HAVE_CONFUS
     /* allow some latin confusables: 0 1 I ` | U+30, U+31, U+49, U+60, U+7C */
@@ -411,37 +425,16 @@ static enum u8id_errors u8ident_check_buf_impl(const char *buf, const int bufsz,
 #endif
 
     // profile 6 shortcuts: skip all script checks.
-    // when we need TR31 checks.
-    // advance to normalize checks
-#if defined U8ID_PROFILE && (U8ID_PROFILE == 6 || U8ID_PROFILE == C11_6) &&    \
-    defined(DISABLE_CHECK_XID)
-#if U8ID_TR31 != 3 /* != TR39 */
-    need_normalize = true;
-#endif
-    // if (scr != SC_Common && scr != SC_Inherited)
-    //   basesc = scr;
-    goto norm;
-#elif defined U8ID_PROFILE && U8ID_PROFILE != 6 && U8ID_PROFILE != C11_6
-#else
-    if (s_u8id_profile == U8ID_PROFILE_6 ||
-        s_u8id_profile == U8ID_PROFILE_C11_6) {
-#if U8ID_TR31 != 3 /* != TR39 */
-      need_normalize = true;
-#endif
-      if (!((s_u8id_options & U8ID_TR31_MASK) == U8ID_TR31_ALLOWED))
-        goto norm;
-      else {
-        scr = (enum u8id_sc)u8ident_get_script(cp);
-        goto ok;
-      }
+    if (profile == U8ID_PROFILE_6 || profile == U8ID_PROFILE_C11_6) {
+      if (xid != ALLOWED)
+        break;
+      scr = (enum u8id_sc)u8ident_get_script(cp);
+      goto add;
     }
-#endif
 
     scr = (enum u8id_sc)u8ident_get_script(cp);
     // disallow Limited Use scripts
-    if (unlikely(scr >= FIRST_LIMITED_USE_SCRIPT &&
-                 s_u8id_profile != U8ID_PROFILE_6 &&
-                 s_u8id_profile != U8ID_PROFILE_C11_6)) {
+    if (unlikely(scr >= FIRST_LIMITED_USE_SCRIPT)) {
       ctx->last_cp = cp;
       return U8ID_ERR_SCRIPT;
     }
@@ -450,332 +443,253 @@ static enum u8id_errors u8ident_check_buf_impl(const char *buf, const int bufsz,
       ctx->last_cp = cp;
       return U8ID_ERR_SCRIPT;
     }
-#if U8ID_TR31 != 3 /* != TR39 */
-    if (!need_normalize) {
-      need_normalize = u8ident_maybe_normalized(cp);
-    }
-#endif
 
-    bool is_new = false;
-    // check scx on Common or Inherited.
+    has_sc = scr != SC_Common && scr != SC_Inherited;
+    // check scx on Common or Inherited. ASCII has none.
     // TODO Keep list of possible scripts and reduce them.
-    if (scr == SC_Common || scr == SC_Inherited) {
-      // Almost everybody may mix with latin
+    if (!has_sc && cp > 0x7F) {
       const struct scx *this_scx = u8ident_get_scx(cp);
       if (this_scx) {
-        scx = (char *)this_scx->scx;
-        const enum u8id_gc gc = (const enum u8id_gc)this_scx->gc;
-        int n = 0;
-        if (ctx->count && (s_u8id_profile < 5 || s_u8id_profile == TR39_4)) {
-          // Special-case for runs: only after japanese.
-          // This is the only context dependent Lm case.
-          // All others are Combining Marks.
-          if (!ctx->is_japanese &&
-              ((cp >= 0x30FC && cp <= 0x30FE) || cp == 0xFF70)) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-          if (!has_latin) { // 6 cases for Hira Kana
-            if (strEQc(scx, "\x11\x12") && !ctx->is_japanese) {
-              ctx->last_cp = cp;
-              return U8ID_ERR_SCRIPTS;
-            }
-            // any cfk, also 6 cases for Bopo Hang Hani Hira Kana
-            if (strEQc(scx, "\x06\x0e\x0f\x11\x12") && !ctx->is_japanese &&
-                !ctx->has_han && !ctx->is_korean) {
-              ctx->last_cp = cp;
-              return U8ID_ERR_SCRIPTS;
-            }
-          }
-        }
         // We have 2 Mc cases, and 30 Mn in SCX. No Me. More of them are in SC
         // though.
-        if (gc == GC_Mn || gc == GC_Mc) {
-          if (!ctx->count || basesc == SC_Unknown) {
-            // Disallow combiners without any base char (which does have a
-            // script) This catches only a mark as very first char. We check the
-            // base char for runs at ok:
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (!in_SCX(basesc, this_scx->scx)) {
-            // Check combiners against basesc
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (cp == prev_cp) {
-            // TR39#5.4 "Forbid sequences of the same nonspacing mark"
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (gc == GC_Mn && ++seq_mn > 4) {
-            // TR39#5.4 "Forbid sequences of more than 4 nonspacing marks (gc=Mn
-            // or gc=Me)"
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (!nsm_check(base_cp, cp)) {
-            // TR39#5.5 "Forbid sequences of base character + nonspacing mark
-            // that look the same as or confusingly similar to the base
-            // character alone"
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          }
-        } else { // not Mn|Mc
-          seq_mn = 0;
-        }
-        char *x = scx;
-        while (*x) {
-          bool has = u8ident_has_script_ctx(*x, ctx);
-          n += has ? 1 : 0;
-          x++;
-        }
-        /* We have SCX and none of the SCX occured yet.
-           So we have a new one.
-           We dont know which yet, but we can set is_new. */
-        if (!n) {
-          is_new = true;
-          // scx = (char *)this_scx->scx; // for errors
-        }
+        const enum u8id_gc gc = (enum u8id_gc)this_scx->gc;
+        scx = this_scx->scx;
+        nonspacing = gc == GC_Mn || gc == GC_Me;
+        is_mark = nonspacing || gc == GC_Mc;
+        mark_rules = true;
       }
-    } else {
-      base_cp = cp;
     }
-
-#if defined U8ID_PROFILE && U8ID_PROFILE == 5
-    goto ok;
-#elif defined U8ID_PROFILE && U8ID_PROFILE != 5
-#else
-    if (s_u8id_profile == U8ID_PROFILE_5)
-      goto ok;
-#endif
-
-    // Latin is compatible with most, but check the scripts seen before.
-    if (likely(scr == SC_Latin)) {
-      if (!u8ident_has_script_ctx(scr, ctx)) {
-        if (ctx->count) {
-          const enum u8id_errors err =
-              u8ident_check_latin_after(ctx, greek_confus_cp);
-          if (unlikely(err != U8ID_EOK)) {
-            ctx->last_cp = err == U8ID_ERR_CONFUS ? greek_confus_cp : cp;
-            return err;
-          }
-        }
-        has_latin = true;
-        u8ident_add_script_ctx(scr, ctx);
-      }
-      basesc = scr;
-      goto next;
-    }
-
-#ifdef HAVE_CONFUS
-    // remember a Latin confusable Greek for a later Latin
-    if (scr == SC_Greek && !has_latin && !greek_confus_cp &&
-        s_u8id_profile == U8ID_PROFILE_TR39_4 &&
-        u8ident_is_greek_latin_confus(cp))
-      greek_confus_cp = cp;
-#endif
-    // if not already have it, add it. EXCLUDED_SCRIPT must already exist
-    if (!is_new && !(scr == SC_Common || scr == SC_Inherited))
-      is_new = !u8ident_has_script_ctx(scr, ctx);
-    if (is_new) {
-      // if Limited Use it must have been already manually added
-      if (unlikely(scr >= FIRST_LIMITED_USE_SCRIPT &&
-                   (s_u8id_profile < U8ID_PROFILE_5 ||
-                    s_u8id_profile == U8ID_PROFILE_TR39_4))) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_SCRIPT;
-      }
-      // allowed is only one, unless it is an allowed combination
-      if (ctx->count) {
-#if !defined U8ID_PROFILE || U8ID_PROFILE != 2
-        if (s_u8id_profile == U8ID_PROFILE_2)
-#endif
-        { // single script only
-          ctx->last_cp = cp;
-          return U8ID_ERR_SCRIPTS;
-        }
-        // check allowed CJK combinations
-        if (scr == SC_Bopomofo) {
-          if (unlikely(!ctx->has_han && !has_latin)) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          } else
-            goto ok;
-        } else if (scr == SC_Han) {
-          if (unlikely(!(ctx->is_chinese || ctx->is_japanese ||
-                         ctx->is_korean || has_latin))) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          } else
-            goto ok;
-        } else if (scr == SC_Katakana || scr == SC_Hiragana) {
-          if (unlikely(!(ctx->is_japanese || ctx->has_han || has_latin))) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          } else
-            goto ok;
-        } else if (scr == SC_Common || scr == SC_Inherited) {
-          // may we now collapse it?
-          goto ok;
-        }
-        // and disallow all other combinations
-#if !defined U8ID_PROFILE || U8ID_PROFILE == 3
-        else if (s_u8id_profile == U8ID_PROFILE_3) {
-          ctx->last_cp = cp;
-          return U8ID_ERR_SCRIPTS;
-        }
-#endif
-#if !defined U8ID_PROFILE || U8ID_PROFILE == TR39_4
-        else if (s_u8id_profile == U8ID_PROFILE_TR39_4) {
-          if (ctx->count >= 2 || scr == SC_Cyrillic) { // not more than 2
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-          // some Greek may mix with Latin
-          if (scr == SC_Greek && has_latin) {
-            assert(s_u8id_profile == U8ID_PROFILE_TR39_4);
-            // only not confusables
-#ifdef HAVE_CONFUS
-            if (u8ident_is_greek_latin_confus(cp)) {
-              ctx->last_cp = cp;
-              return U8ID_ERR_CONFUS;
-            }
-#endif
-            goto ok;
-          }
-          // any other Recommended script only together with Latin
-          if (!has_latin) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-        }
-#endif
-        // PROFILE_4: allow adding any Recommended to Latin,
-        // but not Greek nor Cyrillic.
-        // the only remaining profile
-#if !defined U8ID_PROFILE || U8ID_PROFILE == 4
-        else if (!has_latin || scr == SC_Greek || scr == SC_Cyrillic) {
-          assert(s_u8id_profile == U8ID_PROFILE_4);
-          ctx->last_cp = cp;
-          return U8ID_ERR_SCRIPTS;
-        } else {
-          assert(s_u8id_profile == U8ID_PROFILE_4);
-          // but not Latin with more than 2
-          if (ctx->count >= 2) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-        }
-#endif
-      }
-    ok:
-      basesc = scr;
-      if (!u8ident_has_script_ctx(scr, ctx))
-        u8ident_add_script_ctx(scr, ctx);
-      // not is new, but still a possible greek confusable
-#ifdef HAVE_CONFUS
-    } else if (s_u8id_profile == U8ID_PROFILE_TR39_4 && scr == SC_Greek &&
-               has_latin && u8ident_is_greek_latin_confus(cp)) {
-      ctx->last_cp = cp;
-      return U8ID_ERR_CONFUS;
-#endif
-    } else if (scr != SC_Common && scr != SC_Inherited) {
-      basesc = scr;
-      base_cp = cp;
-    } else {
-      // Check illegal runs.
-      // is_MARK(cp) is too slow, and we need the full GC for all cases
+    // All other marks. There are none below U+300, and none are Latin.
+    if (!scx && (restricted || CHECK_CCC) && cp >= 0x300 && scr != SC_Latin &&
+        u8ident_is_MARK(cp)) {
+      is_mark = true;
 #ifndef DISABLE_CHECK_XID
-#  if !defined U8ID_PROFILE
-      if (s_u8id_profile < 5 || s_u8id_profile == U8ID_PROFILE_TR39_4)
-#  elif (U8ID_PROFILE < 5 || U8ID_PROFILE == TR39_4)
-      if (1)
-#  else
-      if (0)
-#  endif
-      {
-        const enum u8id_gc gc = u8ident_get_gc(cp);
-        if (gc == GC_Mn || gc == GC_Me) {
-          if (cp == prev_cp) {
-            // TR39#5.4 "Forbid sequences of the same nonspacing mark"
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (++seq_mn > 4) {
-            // TR39#5.4 "Forbid sequences of more than 4 nonspacing marks (gc=Mn
-            // or gc=Me)"
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (!nsm_check(base_cp, cp)) {
-            // TR39#5.5 "Forbid sequences of base character + nonspacing mark
-            // that look the same as or confusingly similar to the base
-            // character alone"
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          }
-        }
-        // Allow Sm as first
-        if (basesc == SC_Unknown &&
-            (gc == GC_Mn || gc == GC_Me || gc == GC_Mc)) {
-          // Disallow combiners without any base char (which do have a script)
-          ctx->last_cp = cp;
-          return U8ID_ERR_COMBINE;
-        }
+      nonspacing = u8ident_get_gc(cp) != GC_Mc;
+#endif
+      if (has_sc) {
+        const struct scx *this_scx = u8ident_get_scx(cp);
+        if (this_scx)
+          scx = this_scx->scx;
       }
+    }
+
+    if (is_mark) {
+#if CHECK_CCC
+      const uint8_t ccc = u8ident_tr39_ccc(cp);
+      if (unlikely(ccc && ccc < prev_ccc)) {
+        ctx->last_cp = cp;
+        return U8ID_ERR_COMBINE;
+      }
+      prev_ccc = ccc;
+#endif
+      if (unlikely(mark_rules &&
+                   !u8ident_check_mark(cp, nonspacing, scr, scx, basesc,
+                                       base_cp, prev_cp, &seq_mn))) {
+        ctx->last_cp = cp;
+        return U8ID_ERR_COMBINE;
+      }
+    } else {
+      seq_mn = 0;
+      base_cp = cp;
+#if CHECK_CCC
+      prev_ccc = 0;
 #endif
     }
+
+    if (!has_sc) {
+      // U+30FC KATAKANA-HIRAGANA PROLONGED SOUND MARK, and its halfwidth
+      // form, only continue a kana run, not a Latin one.
+      // This is the only context dependent Lm case. All others are
+      // Combining Marks.
+      if (unlikely((cp == 0x30FC || cp == 0xFF70) && restricted &&
+                   basesc != SC_Hiragana && basesc != SC_Katakana)) {
+        ctx->last_cp = cp;
+        return U8ID_ERR_SCRIPTS;
+      }
+      // Single Script: one of its Script_Extensions must be this script
+      if (unlikely(scx && profile == U8ID_PROFILE_2 && ctx->count)) {
+        const char *x = scx;
+        while (*x && !u8ident_has_script_ctx((uint8_t)*x, ctx))
+          x++;
+        if (!*x) {
+          ctx->last_cp = cp;
+          return U8ID_ERR_SCRIPTS;
+        }
+      }
+      goto next; // Common and Inherited mix with all scripts
+    }
+    if (!restricted) // profile 5
+      goto add;
+
+    // A new script: may it be mixed with the scripts seen before? Latin is
+    // compatible with most.
+    if (scr == SC_Latin ? !has_latin : !u8ident_has_script_ctx(scr, ctx)) {
+      enum u8id_errors err = u8ident_check_mix(ctx, scr, profile);
+#ifdef HAVE_CONFUS
+      if (err == U8ID_EOK && scr == SC_Latin && ctx->has_greek_confus)
+        err = U8ID_ERR_CONFUS;
+#endif
+      if (unlikely(err != U8ID_EOK)) {
+        ctx->last_cp = cp;
+#ifdef HAVE_CONFUS
+        if (err == U8ID_ERR_CONFUS && greek_confus_cp)
+          ctx->last_cp = greek_confus_cp;
+#endif
+        return err;
+      }
+      u8ident_add_script_ctx(scr, ctx);
+      if (scr == SC_Latin)
+        has_latin = true;
+    }
+#ifdef HAVE_CONFUS
+    // TR39_4: some Greek may mix with Latin, only not the confusables.
+    // Remember them for a later Latin.
+    if (scr == SC_Greek && profile == U8ID_PROFILE_TR39_4 &&
+        u8ident_is_greek_latin_confus(cp)) {
+      if (has_latin) {
+        ctx->last_cp = cp;
+        return U8ID_ERR_CONFUS;
+      }
+      ctx->has_greek_confus = 1;
+      greek_confus_cp = cp;
+    }
+#endif
+    if (!is_mark)
+      basesc = scr;
+    goto next;
+
+  add: // all scripts are allowed
+    if (!u8ident_has_script_ctx(scr, ctx))
+      u8ident_add_script_ctx(scr, ctx);
+    if (!is_mark)
+      basesc = scr;
 
   next:
     prev_cp = cp;
-    cp = dec_utf8(&s);
+    if (s >= e || !*s)
+      break;
+    if (unlikely(!u8ident_next_cp(&s, e, &cp))) {
+      ctx->last_cp = 0;
+      return U8ID_ERR_ENCODING;
+    }
 #ifndef DISABLE_CHECK_XID
-    if (likely(s <= e && cp != 0)) {
-      // hardcode cont also? not yet
-      if (unlikely(!(*id_cont)(cp) && !(*id_start)(cp))) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_XID;
-      }
-      if (s == e && u8ident_is_MEDIAL(cp)) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_XID;
-      }
+    // hardcode cont also? not yet
+    if (unlikely(check_tr31 && !(*id_cont)(cp) && !(*id_start)(cp))) {
+      ctx->last_cp = cp;
+      return u8ident_err_xid(cp, xid, restricted);
+    }
+    if ((s >= e || !*s) && u8ident_is_MEDIAL(cp)) {
+      ctx->last_cp = cp;
+      return U8ID_ERR_XID;
     }
 #endif
-  } while (s <= e);
-
-#if !defined U8ID_PROFILE || U8ID_PROFILE == 6 || U8ID_PROFILE == C11_6
-norm:
-#endif
-#if U8ID_TR31 != 3 /* != TR39 */
-  if (need_normalize) {
-    if (outnorm) {
-      char *norm = u8ident_normalize((char *)buf, bufsz);
-      if (!norm || strcmp(norm, buf)) {
-        ctx->last_cp = 0;
-        ret = U8ID_EOK_NORM | ret;
-      }
-      *outnorm = norm;
-    } else {
-      // No caller-visible normalized string needed: avoid heap
-      // allocation entirely via the static-buffer variant, falling
-      // back to the heap-allocating path only if the input doesn't
-      // fit the static buffer.
-      const char *norm = u8ident_normalize_static((char *)buf, bufsz);
-      if (norm) {
-        if (strcmp(norm, buf)) {
-          ctx->last_cp = 0;
-          ret = U8ID_EOK_NORM | ret;
-        }
-      } else {
-        char *heap_norm = u8ident_normalize((char *)buf, bufsz);
-        if (!heap_norm || strcmp(heap_norm, buf)) {
-          ctx->last_cp = 0;
-          ret = U8ID_EOK_NORM | ret;
-        }
-        free(heap_norm);
-      }
-    }
   }
-#endif
   return ret;
 }
 
+/* Checks the normalized identifier. Only the scripts of a valid identifier
+   are remembered in the context: the scripts of a rejected one are kept for
+   `u8ident_existing_scripts` only, until the next check. */
+static enum u8id_errors u8ident_check_ctx(const char *buf, const int bufsz,
+                                          const bool check_tr31) {
+  struct ctx_t *ctx = u8ident_ctx();
+  enum u8id_errors ret;
+  u8ident_begin_ctx(ctx);
+  ret = u8ident_check_buf_impl(ctx, buf, bufsz, check_tr31);
+  if (ret < 0)
+    ctx->is_failed = 1;
+  return ret;
+}
+
+#if U8ID_TR31 != 3 /* != TR39 */
+/* Has the identifier characters which are not, or maybe not normalized? */
+static bool u8ident_need_normalize(const char *buf, const int bufsz) {
+  char *s = (char *)buf;
+  const char *e = &buf[bufsz];
+  uint32_t cp;
+  while (s < e && *s) {
+    if ((unsigned char)*s < 0x80)
+      s++; // ASCII is normalized in all forms
+    else if (!u8ident_next_cp(&s, e, &cp))
+      return false; // ill-formed, rejected by the check
+    else if (u8ident_maybe_normalized(cp))
+      return true;
+  }
+  return false;
+}
+#endif
+
+/* Canonically equivalent identifiers are the same identifier: all checks
+   are done with the normalized form. Only its characters must be in the
+   TR31 set before the normalization too. And after it, if the normalization
+   composes characters: not their decompositions with NFD, NFKD and FCD. */
+static enum u8id_errors u8ident_check_norm(const char *buf, const int bufsz,
+                                           char **outnorm) {
+#if U8ID_TR31 != 3 /* != TR39 */
+  if (unlikely(u8ident_need_normalize(buf, bufsz))) {
+    enum u8id_errors ret;
+    const unsigned maxlen = s_maxlen;
+    char stack[128];
+    char *src, *heap = NULL;
+    const char *norm = NULL;
+    size_t srclen = 0;
+#  ifndef DISABLE_CHECK_XID
+    ret = u8ident_check_xid(buf, bufsz);
+    if (ret < 0)
+      return ret;
+#  endif
+    // the normalization needs a NUL-terminated string
+    src = (size_t)bufsz < sizeof(stack) ? stack : (char *)malloc(bufsz + 1);
+    if (src) {
+      memcpy(src, buf, bufsz);
+      src[bufsz] = '\0';
+      srclen = strlen(src);
+      // No caller-visible normalized string needed: avoid the heap
+      // allocation via the static-buffer variant.
+      if (!outnorm)
+        norm = u8ident_normalize_static(src, (int)srclen);
+      if (!norm) {
+        s_maxlen = UINT_MAX; // also if longer than the maxlength
+        norm = heap = u8ident_normalize(src, (int)srclen);
+        s_maxlen = maxlen;
+      }
+      if (src != stack)
+        free(src);
+    }
+    if (norm) {
+      const size_t len = strlen(norm);
+      const bool changed = len != srclen || memcmp(norm, buf, len) != 0;
+      const bool composed = s_u8id_norm == U8ID_NFC ||
+                            s_u8id_norm == U8ID_NFKC || s_u8id_norm == U8ID_FCC;
+      ret = u8ident_check_ctx(norm, (int)len, composed);
+      if (ret >= 0) {
+        if (changed) {
+          u8ident_ctx()->last_cp = 0;
+          ret = (enum u8id_errors)(ret | U8ID_EOK_NORM);
+        }
+        if (outnorm) {
+          *outnorm = heap;
+          heap = NULL;
+        }
+      }
+      free(heap);
+      return ret;
+    }
+    // cannot be normalized
+    if (outnorm)
+      *outnorm = NULL;
+    ret = u8ident_check_ctx(buf, bufsz, true);
+    return ret < 0 ? ret : (enum u8id_errors)(ret | U8ID_EOK_NORM);
+  }
+#else
+  (void)outnorm;
+#endif
+  return u8ident_check_ctx(buf, bufsz, true);
+}
+
+/* Two variants to check if this identifier is valid. The second avoids
+   a strlen call.
+*/
 U8ID_EXTERN enum u8id_errors u8ident_check_buf(const char *buf, const int bufsz,
                                           char **outnorm) {
 #if U8ID_TR31 != 3 /* != TR39: FOLDCASE not supported in the TR39 amalgam */
@@ -786,7 +700,7 @@ U8ID_EXTERN enum u8id_errors u8ident_check_buf(const char *buf, const int bufsz,
     const int flen = (int)strlen(folded);
     const bool changed =
         flen != bufsz || memcmp(folded, buf, (size_t)bufsz) != 0;
-    enum u8id_errors ret = u8ident_check_buf_impl(folded, flen, outnorm);
+    enum u8id_errors ret = u8ident_check_norm(folded, flen, outnorm);
     if (ret >= 0 && changed) {
       ret = (enum u8id_errors)(ret | U8ID_EOK_NORM);
       if (outnorm && !*outnorm) {
@@ -801,7 +715,7 @@ U8ID_EXTERN enum u8id_errors u8ident_check_buf(const char *buf, const int bufsz,
     return ret;
   }
 #endif
-  return u8ident_check_buf_impl(buf, bufsz, outnorm);
+  return u8ident_check_norm(buf, bufsz, outnorm);
 }
 
 U8ID_EXTERN enum u8id_errors u8ident_check(const uint8_t *string, char **outnorm) {

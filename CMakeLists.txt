@@ -10,12 +10,13 @@ cmake_minimum_required(VERSION 3.5)
 #  -DALLOW_DOLLAR=OFF
 # for smaller builds and lib.
 
-if (EXISTS ".version")
-    file(READ .version NL_PACKAGE_VERSION)
+if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.version")
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/.version" NL_PACKAGE_VERSION)
 else()
     find_package(Git)
     set(PACKAGE_VERSION "")
     execute_process(COMMAND ${GIT_EXECUTABLE} describe --long --tags --always
+                    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
                     OUTPUT_VARIABLE NL_PACKAGE_VERSION)
 endif()
 string(STRIP "${NL_PACKAGE_VERSION}" PACKAGE_VERSION)
@@ -265,7 +266,7 @@ if(NOT CMAKE_CROSSCOMPILING)
   # mktr39 is a maintainer-only generator requiring network-fetched Unicode
   # data files (PropertyValueAliases.txt, ScriptExtensions.txt); not a test.
   add_executable(u8idtest_c test.c ${libu8ident_c_SOURCES})
-  target_compile_definitions(u8idtest_c PRIVATE U8ID_TR31=TR39 U8ID_PROFILE_TR39 U8ID_NORM=NFC)
+  target_compile_definitions(u8idtest_c PRIVATE U8ID_AMALGAM U8ID_TR31=TR39 U8ID_PROFILE_TR39 U8ID_NORM=NFC)
   add_test(test_c ./u8idtest_c)
   add_executable(test-texts_c test-texts.c ${libu8ident_c_SOURCES})
   target_compile_definitions(test-texts_c PRIVATE U8ID_TR31=TR39 U8ID_PROFILE_TR39 U8ID_NORM=NFC)
@@ -358,9 +359,10 @@ endif()
 set(CPACK_PACKAGE_VENDOR "Reini Urban")
 set(CPACK_PACKAGE_CONTACT "rurban@cpan.org")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Check unicode TR39 security guidelines for identifiers")
-#set(CPACK_PACKAGE_VERSION_MAJOR ${PACKAGE_VERSION_MAJOR})
-#set(CPACK_PACKAGE_VERSION_MINOR ${PACKAGE_VERSION_MINOR})
-#set(CPACK_PACKAGE_VERSION_PATCH ${PACKAGE_VERSION_PATCH})
+# else CPack names the packages with its default version 0.1.1
+if(PACKAGE_VERSION)
+  set(CPACK_PACKAGE_VERSION "${PACKAGE_VERSION}")
+endif()
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
 

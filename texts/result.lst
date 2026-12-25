@@ -513,9 +513,9 @@ Tシャツを3枚購入しました: EOK (Katakana, Latin, Hiragana, Han)
 합니다: EOK (Hangul)
 -- texts/korean-2.txt
 ฝ오: ERR_SCRIPTS (Thai + U+C624 Hangul)!
-ʉ: EOK (Thai, Latin)
-ฝ오: ERR_SCRIPTS (Thai, Latin + U+C624 Hangul)!
-ʉ: EOK (Thai, Latin)
+ʉ: EOK (Latin)
+ฝ오: ERR_SCRIPTS (Latin, Thai + U+C624 Hangul)!
+ʉ: EOK (Latin)
 -- texts/lao-1.txt
 ອັກສອນລາວ: EOK (Lao)
 ມະນຸດທຸກຄົນເກີດມາມີເສລີພາບ: EOK (Lao)

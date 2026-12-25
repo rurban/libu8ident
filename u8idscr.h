@@ -12,15 +12,30 @@ bool u8ident_has_script(const uint8_t scr);
 bool u8ident_has_script_ctx(const uint8_t scr, const struct ctx_t *ctx);
 int u8ident_add_script_ctx(const uint8_t scr, struct ctx_t *ctx);
 struct ctx_t *u8ident_ctx(void);
+// Before the check of an identifier: forget the scripts of a rejected one.
+void u8ident_begin_ctx(struct ctx_t *ctx);
+// May the script scr be added to the scripts of ctx with this profile?
+enum u8id_errors u8ident_check_mix(const struct ctx_t *ctx, const uint8_t scr,
+                                   const enum u8id_profile profile);
+// check if the script scr is in the SCX list
+bool in_SCX(const uint8_t scr, const char *scx);
+bool nsm_check(const uint32_t base_cp, const uint32_t cp);
+// TR39#5.4, 5.5: may this combining mark follow the base character?
+bool u8ident_check_mark(const uint32_t cp, const bool nonspacing,
+                        const uint8_t scr, const char *scx,
+                        const uint8_t basesc, const uint32_t base_cp,
+                        const uint32_t prev_cp, int *seq_mn);
 uint8_t u8ident_get_script(const uint32_t cp);
 /* list of script indices */
 const struct scx *u8ident_get_scx(const uint32_t cp);
-/* search for safec23 XID entry, in start or cont lists */
-const struct sc_c23 *u8ident_get_safec23(const uint32_t cp);
 bool u8ident_is_MARK(const uint32_t cp);
 bool u8ident_is_MEDIAL(const uint32_t cp);
 #ifndef NO_UNITR39
 bool u8ident_is_tr39_MEDIAL(const uint32_t cp);
+/* search for the TR39 XID entry, in the start or cont lists */
+const struct sc_tr39 *u8ident_get_tr39(const uint32_t cp);
+// the Canonical_Combining_Class of a mark in tr39_cont_list
+uint8_t u8ident_tr39_ccc(const uint32_t cp);
 #endif
 // member or bidi formatting characters for reordering attacks.
 // Only valid with RTL scripts, such as Hebrew and Arabic.

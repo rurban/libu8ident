@@ -1,6 +1,41 @@
 libu8ident NEWS -- history of user-visible changes.  -*-indented-text-*-
 Copyright (C) 2022, 2026 Reini Urban
 
+libu8ident 0.7 - 2026-12-25
+
+Contexts are now a set, not a stack: u8ident_set_ctx and u8ident_free_ctx
+  only touch the given context, new contexts are always empty, and
+  more than 5 contexts do not leak anymore. u8ident_free_ctx on the
+  current context returns to the context it was created in.
+  u8ident_init deletes all contexts, but nothing with invalid arguments.
+A rejected identifier does not leave its scripts in the context anymore.
+  They are dropped at the next check.
+Script mixing does not depend on the order anymore. The mix is judged
+  on the set of scripts: Latin + Han + Hangul and Latin + Han + Bopomofo
+  are accepted, Latin + Arabic + Han is rejected in any order.
+  Profile 2 keeps its order-dependent rule for Common characters with
+  Script_Extensions.
+The limit of 4 combining marks is counted per base character, not over
+  the whole identifier, and in the normalized form.
+Identifiers are checked in their normalized form. The raw characters
+  still must be valid TR31 identifier characters.
+Combining marks with their own script need a base character of that
+  script, else U8ID_ERR_COMBINE. Excluded and Limited Use characters
+  return U8ID_ERR_SCRIPT with U8ID_TR31_ALLOWED. A leading mark with
+  U8ID_TR31_ALLOWED is U8ID_ERR_COMBINE in all profiles. U+30FC must
+  follow kana.
+libu8ident_c: accept the 718 non-composing combining marks, and check
+  their canonical order (U8ID_ERR_COMBINE). '_' is Common, not Latin.
+  A confusable Greek letter followed by Latin in a later identifier
+  is U8ID_ERR_CONFUS.
+Ill-formed UTF-8 lead bytes and truncated characters return
+  U8ID_ERR_ENCODING. A lead byte >= 0xF8 looped forever.
+mktr39: fix a dropped code point at every script change, e.g. U+30FD,
+  U+3006 and U+303C were missing in the TR39 list.
+cmake: set the cpack version from .version or git, the zip was always
+  named libu8ident-0.1.1-win64.zip. Fix the empty version with
+  out-of-tree builds.
+
 libu8ident 0.6 - 2026-12-25
 
 Fix NFD/NFKD of Hangul syllables: the jamos overwrote each other and

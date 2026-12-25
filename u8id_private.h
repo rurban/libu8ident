@@ -185,7 +185,13 @@ struct ctx_t {
   uint8_t is_chinese : 1;
   uint8_t is_korean : 1;
   uint8_t is_rtl : 1; // Hebrew or Arabic
-  uint32_t last_cp;   // only set on errors
+  uint8_t has_greek_confus : 1; // a Greek letter confusable with Latin
+  uint8_t is_used : 1;          // not deleted. The default context 0 always is
+  uint8_t is_failed : 1; // the last identifier was rejected: forget its scripts
+  uint8_t ok_count;      // the scripts before the last identifier
+  uint8_t ok_greek_confus : 1;
+  uint32_t last_cp;             // only set on errors
+  unsigned prev; // the context to return to when this one is deleted
   union {
     uint64_t scr64; // room for 8 scripts
     uint8_t scr8[U8ID_SCR_TRESH];
@@ -225,6 +231,8 @@ U8ID_LOCAL const char *u8ident_errstr(int errcode);
 // from u8idnorm.c
 U8ID_LOCAL uint32_t dec_utf8(char **strp);
 U8ID_LOCAL char *enc_utf8(char *dest, size_t *lenp, const uint32_t cp);
+// the Canonical_Combining_Class, from u8idnorm.c
+U8ID_LOCAL uint8_t u8ident_ccc(const uint32_t cp);
 // simple Unicode case folding for U8ID_FOLDCASE, from u8idnorm.c
 // (main library only; not supported in the TR39 amalgam).
 U8ID_LOCAL uint32_t u8ident_casefold_cp(uint32_t cp);

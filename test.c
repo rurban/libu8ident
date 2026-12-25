@@ -38,6 +38,10 @@ char *enc_utf8(char *dest, size_t *lenp, const uint32_t cp);
 static inline bool is_profile_6(void) {
   return u8ident_profile() == 6 || u8ident_profile() == C11_6;
 }
+// the profiles which restrict the scripts and the marks
+static inline bool is_restricted(void) {
+  return u8ident_profile() < 5 || u8ident_profile() == TR39_4;
+}
 // static inline bool is_profile_4(void) {
 //   return u8ident_profile() == 4 || u8ident_profile() == TR39_4;
 // }
@@ -688,12 +692,16 @@ void test_mixed_scripts(int xid_check) {
     if (xid == U8ID_TR31_ALLOWED) {
       CHECK_RET(ret, U8ID_ERR_XID, 0);
       ret = u8ident_check((const uint8_t *)"\xe1\xac\x85", NULL);
-      CHECK_RET(ret, U8ID_ERR_XID, 0); // Balinese U+1B05 is limited
+      // Balinese U+1B05 is limited: not allowed because of its script
+      if (is_restricted())
+        CHECK_RET(ret, U8ID_ERR_SCRIPT, 0);
+      else
+        CHECK_RET(ret, U8ID_ERR_XID, 0);
     } else {
       CHECK_RET(ret, U8ID_EOK, 0);
       ret = u8ident_check((const uint8_t *)"\xe1\xac\x85", NULL);
-      // Balinese U+1B05 is limited. so TR39 should fail earlier
-      if (u8ident_tr31() == U8ID_TR31_TR39)
+      // Balinese U+1B05 is limited. TR39 fails earlier, with the same reason
+      if (u8ident_tr31() == U8ID_TR31_TR39 && !is_restricted())
         CHECK_RET(ret, U8ID_ERR_XID, 0);
       else if (!is_profile_6())
         CHECK_RET(ret, U8ID_ERR_SCRIPT, 0);
@@ -818,7 +826,13 @@ void test_mixed_scripts_with_ctx(void) {
 
   ctx = u8ident_new_ctx(); // new ctx
   ret = u8ident_check((const uint8_t *)"\u0710", NULL);
-  if (tr31 != U8ID_TR31_ALLOWED && tr31 != U8ID_TR31_TR39) {
+  if (tr31 == U8ID_TR31_ALLOWED || tr31 == U8ID_TR31_TR39) {
+    // not allowed because of its script
+    if (is_restricted())
+      CHECK_RET(ret, U8ID_ERR_SCRIPT, ctx);
+    else
+      CHECK_RET(ret, U8ID_ERR_XID, ctx);
+  } else {
 #if !defined U8ID_PROFILE || U8ID_PROFILE < 6 || U8ID_PROFILE == TR39_4
     CHECK_RET(ret, U8ID_ERR_SCRIPT, ctx); // U+0710 Syriac is limited use
 #else
@@ -866,16 +880,210 @@ void test_mixed_scripts_with_ctx(void) {
 
   u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 0);
   ret = u8ident_check((const uint8_t *)"أحرارًا", NULL);
-  // already NFC: only decomposing norms change it
-  if (tr31 == U8ID_TR31_TR39 && !is_profile_6())
-    CHECK_RET(ret, U8ID_ERR_XID, 0);
-  else {
+  // already NFC: only decomposing norms change it.
+  // TR39 has the mark U+64B too, which is never composed.
 #if U8ID_NORM == NFD || U8ID_NORM == NFKD
-    CHECK_RET(ret, U8ID_EOK_NORM, 0);
+  CHECK_RET(ret, U8ID_EOK_NORM, 0);
 #else
-    CHECK_RET(ret, U8ID_EOK, 0);
+  CHECK_RET(ret, U8ID_EOK, 0);
 #endif
+  u8ident_free();
+}
+
+// The contexts are a set, not a stack: each one lives until it is deleted.
+void test_contexts(void) {
+  u8id_ctx_t ids[12];
+  u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 0);
+  u8id_ctx_t c1 = u8ident_new_ctx();
+  assert(u8ident_add_script(SC_Thai) == 0);
+  u8id_ctx_t c2 = u8ident_new_ctx();
+  assert(c1 != 0 && c2 != 0 && c1 != c2);
+  assert(!u8ident_has_script(SC_Thai)); // fresh
+  assert(u8ident_add_script(SC_Greek) == 0);
+
+  // changing to c1 or to the default context keeps c2
+  assert(u8ident_set_ctx(c1) == 0);
+  assert(u8ident_has_script(SC_Thai) && !u8ident_has_script(SC_Greek));
+  assert(u8ident_set_ctx(0) == 0);
+  assert(!u8ident_has_script(SC_Thai) && !u8ident_has_script(SC_Greek));
+  assert(u8ident_set_ctx(c2) == 0);
+  assert(u8ident_has_script(SC_Greek) && !u8ident_has_script(SC_Thai));
+  // no such context: still in c2
+  assert(u8ident_set_ctx(c2 + 97) == -1);
+  assert(u8ident_free_ctx(c2 + 97) == -1);
+  assert(u8ident_has_script(SC_Greek));
+
+  // deleting c1 keeps c2, the current one
+  assert(u8ident_free_ctx(c1) == 0);
+  assert(u8ident_set_ctx(c1) == -1);
+  assert(u8ident_free_ctx(c1) == -1);
+  assert(u8ident_has_script(SC_Greek));
+  // a new context is fresh, also with the id of a deleted one
+  u8id_ctx_t c3 = u8ident_new_ctx();
+  assert(c3 != 0 && c3 != c2);
+  assert(!u8ident_has_script(SC_Thai) && !u8ident_has_script(SC_Greek));
+  // deleting the current context returns to the one it was created in
+  assert(u8ident_free_ctx(c3) == 0);
+  assert(u8ident_has_script(SC_Greek));
+  // deleting the default context forgets its scripts only
+  assert(u8ident_set_ctx(0) == 0);
+  assert(u8ident_add_script(SC_Hebrew) == 0);
+  assert(u8ident_free_ctx(0) == 0);
+  assert(u8ident_set_ctx(0) == 0 && !u8ident_has_script(SC_Hebrew));
+  assert(u8ident_set_ctx(c2) == 0 && u8ident_has_script(SC_Greek));
+
+  // more contexts than the 5 preallocated
+  for (size_t i = 0; i < ARRAY_SIZE(ids); i++) {
+    ids[i] = u8ident_new_ctx();
+    assert(ids[i] != 0 && ids[i] != c2);
+    for (size_t j = 0; j < i; j++)
+      assert(ids[i] != ids[j]);
+    assert(!u8ident_has_script(SC_Greek));
+    assert(u8ident_add_script((uint8_t)(SC_Arabic + i)) == 0);
   }
+  for (size_t i = 0; i < ARRAY_SIZE(ids); i++) {
+    assert(u8ident_set_ctx(ids[i]) == 0);
+    assert(u8ident_has_script((uint8_t)(SC_Arabic + i)));
+    assert(i == 0 || !u8ident_has_script((uint8_t)(SC_Arabic + i - 1)));
+  }
+  assert(u8ident_set_ctx(c2) == 0 && u8ident_has_script(SC_Greek));
+
+  // a failed init keeps the contexts
+  assert(u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 1024) == -1);
+  assert(u8ident_set_ctx(ids[11]) == 0);
+  // u8ident_init deletes them all
+  assert(!u8ident_init(u8ident_profile(), u8ident_norm(), u8ident_options()));
+  assert(u8ident_set_ctx(c2) == -1 && u8ident_set_ctx(ids[11]) == -1);
+  c1 = u8ident_new_ctx();
+  assert(c1 == 1 && !u8ident_has_script(SC_Greek));
+  u8ident_free();
+}
+
+#ifndef DISABLE_CHECK_XID
+// the result of a check in a new context, without scripts
+static int check_fresh(const char *s) {
+  const u8id_ctx_t c = u8ident_new_ctx();
+  const int ret = u8ident_check((const uint8_t *)s, NULL);
+  assert(u8ident_free_ctx(c) == 0);
+  return ret;
+}
+#endif
+
+// The result does not depend on the order of the scripts, on rejected
+// identifiers, nor on the normalization of the identifier.
+void test_order(void) {
+  u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 0);
+#if U8ID_TR31 == 3
+  // TR39 does not normalize. It has the marks, which are never composed,
+  assert(check_fresh("\u0e01\u0e48") == U8ID_EOK); // Thai with MAI EK
+  assert(check_fresh("\u0915\u093f\u0902") == U8ID_EOK); // Devanagari
+  assert(check_fresh("e\u0301") == U8ID_ERR_XID);        // would be é
+  // only in their canonical order: U+E38 (ccc 103), U+E48 (ccc 107)
+  assert(check_fresh("\u0e01\u0e38\u0e48") == U8ID_EOK);
+  assert(check_fresh("\u0e01\u0e48\u0e38") == U8ID_ERR_COMBINE);
+  assert(check_fresh("a\u064e") == U8ID_ERR_COMBINE); // not on a Latin base
+  assert(check_fresh("\ud55c") == U8ID_EOK);          // Hangul syllable
+  assert(check_fresh("_\u0436\u04349") == U8ID_EOK);  // _ is not Latin
+#  ifdef U8ID_AMALGAM
+  // A Greek letter confusable with Latin, and then Latin
+  assert(check_fresh("a\u03bf") == U8ID_ERR_CONFUS);
+  assert(check_fresh("\u03bfa") == U8ID_ERR_CONFUS);
+  assert(u8ident_check((const uint8_t *)"\u03bf", NULL) == U8ID_EOK);
+  assert(u8ident_check((const uint8_t *)"a", NULL) == U8ID_ERR_CONFUS);
+#  endif
+#elif !defined DISABLE_CHECK_XID
+  const int profile = u8ident_profile();
+  const int tr31 = u8ident_tr31();
+  // only with the default XID, NFC and Moderately Restrictive
+  if ((tr31 != 0 && tr31 != U8ID_TR31_XID) || u8ident_norm() != U8ID_NFC ||
+      (profile != 4 && profile != TR39_4)) {
+    u8ident_free();
+    return;
+  }
+  // Only the scripts of valid identifiers are remembered. The scripts of a
+  // rejected one are still reported, until the next check.
+  int ret = u8ident_check((const uint8_t *)"\u0436" "abc", NULL);
+  CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
+  char *s = (char *)u8ident_existing_scripts(0);
+  assert(strEQc(s, "Cyrillic"));
+  free(s);
+  ret = u8ident_check((const uint8_t *)"abc", NULL);
+  CHECK_RET(ret, U8ID_EOK, 0);
+  s = (char *)u8ident_existing_scripts(0);
+  assert(strEQc(s, "Latin"));
+  free(s);
+  ret = u8ident_check((const uint8_t *)"\u0436\u0434", NULL);
+  CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
+  ret = u8ident_check((const uint8_t *)"abc", NULL);
+  CHECK_RET(ret, U8ID_EOK, 0);
+
+  // Latin and one other script, in any order
+  assert(check_fresh("a\u0e01") == U8ID_EOK);
+  assert(check_fresh("\u0e01a") == U8ID_EOK);
+  assert(check_fresh("a\u0e01\u0915") == U8ID_ERR_SCRIPTS);
+  assert(check_fresh("\u0915\u0e01a") == U8ID_ERR_SCRIPTS);
+  // Latin, Arabic and Han
+  assert(check_fresh("a\u0622\u4e2d") == U8ID_ERR_SCRIPTS);
+  assert(check_fresh("\u0622\u4e2d" "a") == U8ID_ERR_SCRIPTS);
+  // Latin + Han + Hangul, Latin + Han + Bopomofo
+  assert(check_fresh("a\u65e5\ud55c") == U8ID_EOK);
+  assert(check_fresh("\ud55c\u65e5" "a") == U8ID_EOK);
+  assert(check_fresh("a\u65e5\u3105") == U8ID_EOK);
+  assert(check_fresh("\u3105\u65e5" "a") == U8ID_EOK);
+  // but not Hiragana + Hangul, nor Bopomofo + Hangul
+  assert(check_fresh("\u3042\ud55c") == U8ID_ERR_SCRIPTS);
+  assert(check_fresh("\ud55c\u3042") == U8ID_ERR_SCRIPTS);
+  assert(check_fresh("\u3105\ud55c") == U8ID_ERR_SCRIPTS);
+  // U+30FC only continues a kana run, also as first character
+  assert(check_fresh("\u30ab\u30fc") == U8ID_EOK);
+  assert(check_fresh("\u30fc\u0436") == U8ID_ERR_SCRIPTS);
+  assert(check_fresh("\u0436\u30fc") == U8ID_ERR_SCRIPTS);
+
+  // Not more than 4 nonspacing marks in a row, not in the identifier
+  assert(check_fresh("q\u0301q\u0301q\u0301q\u0301q\u0301") == U8ID_EOK);
+  assert(check_fresh("e\u0301" "e\u0301" "e\u0301" "e\u0301" "e\u0301") ==
+         U8ID_EOK_NORM);
+  // A mark with a script needs a base of its script
+  assert(check_fresh("\u0e01\u0e48") == U8ID_EOK);
+  assert(check_fresh("a\u0e48") == U8ID_ERR_COMBINE);
+  assert(check_fresh("\u0e48") < 0);
+  // Canonically equivalent identifiers are checked alike: in NFC
+  // é U+307 U+301 has an acute on a base with one.
+  assert(check_fresh("e\u0301\u0307\u0301") == U8ID_ERR_COMBINE);
+  assert(check_fresh("\u00e9\u0307\u0301") == U8ID_ERR_COMBINE);
+  assert(check_fresh("a\u0e48\u030a") == U8ID_ERR_COMBINE);
+  assert(check_fresh("a\u030a\u0e48") == U8ID_ERR_COMBINE);
+  assert(check_fresh("\u00e5\u0e48") == U8ID_ERR_COMBINE);
+  {
+    // also if longer than the maxlength of the normalization
+    char nfd[300 * 3 + 1], nfc[300 * 2 + 1];
+    char *norm = NULL;
+    for (int i = 0; i < 300; i++) {
+      memcpy(&nfd[3 * i], "e\u0301", 3);
+      memcpy(&nfc[2 * i], "\u00e9", 2);
+    }
+    nfd[sizeof(nfd) - 1] = nfc[sizeof(nfc) - 1] = '\0';
+    ret = u8ident_check_buf(nfd, sizeof(nfd) - 1, &norm);
+    CHECK_RET(ret, U8ID_EOK_NORM, 0);
+    assert(norm && strEQ(norm, nfc));
+    free(norm);
+    assert(u8ident_maxlength() == 1024);
+  }
+
+#  ifndef ENABLE_CHECK_XID // else the TR31 set is hardcoded
+  u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, U8ID_TR31_ALLOWED);
+  // A mark alone is Allowed, but has no base
+  assert(check_fresh("\u0e48") == U8ID_ERR_COMBINE);
+  // not Allowed because of its script: Runic is Excluded
+  assert(check_fresh("\u16a0") == U8ID_ERR_SCRIPT);
+  // U+212B ANGSTROM SIGN is not Allowed, only its NFC Å
+  assert(check_fresh("\u212b") == U8ID_ERR_XID);
+  assert(check_fresh("\u00c5") == U8ID_EOK);
+  // y U+307 is Allowed, but not its NFC U+1E8F
+  assert(check_fresh("y\u0307") == U8ID_ERR_XID);
+  assert(check_fresh("\u1e8f") == U8ID_ERR_XID);
+#  endif
+#endif
   u8ident_free();
 }
 
@@ -910,9 +1118,10 @@ void test_combine() {
     ret = u8ident_check((const uint8_t *)"a\u0300\u0300", NULL);
     CHECK_RET(ret, U8ID_ERR_COMBINE, 0);
 
-    // Disallow more then 4 combiners (Inherited, Recommended, Mn)
-    ret =
-        u8ident_check((const uint8_t *)"a\u0300\u0301\u0302\u0303\u0304", NULL);
+    // Disallow more then 4 combiners (Inherited, Recommended, Mn).
+    // In the normalized form: with NFC à and 5 more.
+    ret = u8ident_check(
+        (const uint8_t *)"a\u0300\u0301\u0302\u0303\u0304\u0305", NULL);
     CHECK_RET(ret, U8ID_ERR_COMBINE, 0);
 
     // Special cases DOT ABOVE:
@@ -956,12 +1165,12 @@ void test_combine() {
   assert(ret >= 0);
 
   u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 0);
-  // Disallow Latin plus Cyrillic Mn. not in SCX, so ERR_SCRIPTS
+  // Disallow Latin plus Cyrillic Mn. not in SCX: not the script of its base
   ret = u8ident_check((const uint8_t *)"a\u2dfa", NULL);
   if (u8ident_profile() == 5)
     CHECK_RET(ret, U8ID_EOK, 0);
   else
-    CHECK_RET(ret, U8ID_ERR_SCRIPTS, 0);
+    CHECK_RET(ret, U8ID_ERR_COMBINE, 0);
   u8ident_free();
 
   u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 0);
@@ -1131,32 +1340,33 @@ void test_medial(void) {
 #endif
 }
 
+// The ranges are sorted. Adjacent ranges differ in the script, the
+// General_Category or the Script_Extensions: else they are one range.
+static void check_tr39_ranges(const struct sc_tr39 *list, const size_t len) {
+  for (size_t i = 1; i < len; i++) {
+    const struct sc_tr39 *p = &list[i - 1], *r = &list[i];
+    if (p->to >= r->from)
+      printf("[%lu].to U+%X >= [%lu].from U+%X\n", i - 1, p->to, i, r->from);
+    assert(p->from <= p->to && p->to < r->from);
+    if (p->to + 1 == r->from)
+      assert(p->sc != r->sc || p->gc != r->gc || !p->scx != !r->scx ||
+             (p->scx && strcmp(p->scx, r->scx)));
+  }
+}
+
 void test_tr39(void) {
   // check consecutive and alternating scripts and tr39 ranges
-  // assert(tr39_start_list[0].from == 0);
-  for (size_t i = 1; i < ARRAY_SIZE(tr39_start_list); i++) {
-    if (tr39_start_list[i - 1].to >= tr39_start_list[i].from)
-      printf("[%lu].to U+%X >= [%lu].from U+%X\n", i - 1,
-             tr39_start_list[i - 1].to, i, tr39_start_list[i].from);
-    assert(tr39_start_list[i - 1].to < tr39_start_list[i].from);
-    if (tr39_start_list[i - 1].sc == tr39_start_list[i].sc) {
-      if (tr39_start_list[i - 1].to >= tr39_start_list[i].from)
-        printf("[%lu].to U+%X >= [%lu].from U+%X\n", i - 1,
-               tr39_start_list[i - 1].to, i, tr39_start_list[i].from);
-      assert(tr39_start_list[i - 1].to < tr39_start_list[i].from);
+  check_tr39_ranges(tr39_start_list, ARRAY_SIZE(tr39_start_list));
+  check_tr39_ranges(tr39_cont_list, ARRAY_SIZE(tr39_cont_list));
+  // only marks have a Canonical_Combining_Class
+  for (size_t i = 0; i < ARRAY_SIZE(tr39_ccc_list); i++) {
+    const struct range_ccc *r = &tr39_ccc_list[i];
+    assert(r->ccc && r->from <= r->to);
+    assert(!i || tr39_ccc_list[i - 1].to < r->from);
+    for (uint32_t cp = r->from; cp <= r->to; cp++) {
+      const struct sc_tr39 *t = u8ident_get_tr39(cp);
+      assert(t && (t->gc == GC_Mn || t->gc == GC_Mc || t->gc == GC_Me));
     }
-    if (tr39_start_list[i - 1].gc == tr39_start_list[i].gc)
-      assert(tr39_start_list[i - 1].to < tr39_start_list[i].from);
-  }
-  for (size_t i = 1; i < ARRAY_SIZE(tr39_cont_list); i++) {
-    if (tr39_cont_list[i - 1].to >= tr39_cont_list[i].from)
-      printf("[%lu].to U+%X >= [%lu].from U+%X\n", i - 1,
-             tr39_cont_list[i - 1].to, i, tr39_cont_list[i].from);
-    assert(tr39_cont_list[i - 1].to < tr39_cont_list[i].from);
-    if (tr39_cont_list[i - 1].sc == tr39_cont_list[i].sc)
-      assert(tr39_cont_list[i - 1].to + 1 < tr39_cont_list[i].from);
-    if (tr39_cont_list[i - 1].gc == tr39_cont_list[i].gc)
-      assert(tr39_cont_list[i - 1].to + 1 < tr39_cont_list[i].from);
   }
 }
 
@@ -1234,7 +1444,7 @@ void test_greek(void) {
     // Greek/Latin confusables are re-checked on every codepoint, even for
     // an already-established script (see u8ident.c: "not is new, but
     // still a possible greek confusable").
-#if defined(HAVE_CONFUS) && !defined(U8ID_AMALGAM)
+#if defined(HAVE_CONFUS) || defined(U8ID_AMALGAM)
     CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
 #else
     CHECK_RET(ret, U8ID_EOK, 0);
@@ -1536,6 +1746,8 @@ int main(int argc, char **argv) {
 #endif
 
   test_mixed_scripts_with_ctx();
+  test_contexts();
+  test_order();
   test_combine();
 
   if (scx || argc == 1) {

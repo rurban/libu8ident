@@ -298,202 +298,137 @@ static char *cquote_new(const char *s) {
   return ret;
 }
 
-// Only record major changes, like Lm => Mn or Mn => Lu.
-// if only a minor GC changed write it to outgc.
-static unsigned first_major_gc_change(const uint32_t from, const uint32_t to,
-                                      char *outgc) {
-  if (from == to)
-    return 0U;
-  const enum u8id_gc gc1 = u8ident_get_gc(from);
-  for (uint32_t i = from + 1; i <= to; i++) {
-    const enum u8id_gc gc2 = u8ident_get_gc(i);
-    if (gc1 != gc2) {
-      const char *gcs1 = u8ident_gc_name(gc1);
-      const char *gcs2 = u8ident_gc_name(gc2);
-      if (gcs1 && gcs2 && *gcs1 == *gcs2) {
-        *outgc = *gcs1;
-        continue;
-        // Only if one of the names is M do a major split. S and L are
-        // compatible
-      } else if (gcs1 && gcs2 && *gcs1 != 'M' && *gcs2 != 'M') {
-        *outgc = 'V';
-        continue;
-      } else {
-        return i;
-      }
-    }
-  }
-  return 0;
+static const char *script_kind(const uint8_t s) {
+  return s >= FIRST_LIMITED_USE_SCRIPT ? " (Limited)"
+         : s >= FIRST_EXCLUDED_SCRIPT  ? " (Excluded)"
+                                       : "";
 }
 
-static unsigned first_scx_change(const uint32_t from, const uint32_t to) {
-  if (from == to)
-    return 0U;
-  const struct local_scx *s1 = local_get_scx(from);
-  for (uint32_t i = from + 1; i <= to; i++) {
-    const struct local_scx *s2 = local_get_scx(i);
-    // if both are NULL or both are defined and equal, it's equal.
-    if (!((!s1 && !s2) || ((s1 && s2) && strEQ(s1->scx, s2->scx))))
-      return i;
-  }
-  return 0;
-}
-
-void emit_ranges(FILE *f, size_t start, uint8_t *u, bool with_sc) {
+// The ranges of the set u from start, with the script as comment.
+static void emit_ranges(FILE *f, size_t start, uint8_t *u) {
   unsigned from = (unsigned)start;
   bool on = BITGET(u, from);
-  uint8_t s = u8ident_get_script(start);
-  uint8_t s1 = s;
   for (unsigned i = start; i < 0x10ffff; i++) {
     if (BITGET(u, i)) {
       if (!on) { // now on, and was off
         from = i;
-        s = u8ident_get_script(from);
         on = true;
       }
-      if (with_sc && i > start)
-        s1 = u8ident_get_script(i);
-      // when the script property changed, or when its now off, but was on
-      bool sc_changed = with_sc ? s1 != s : false;
-      if (sc_changed) {
-        fprintf(stderr, "U+%X: SC %u -> %u\n", i, s, s1);
-        goto changed;
-      }
-    } else { // now off. emit the range
-      if (on) {
-      changed:
-        if (from <= i - 1) {
-          char tmp[32];
-          size_t len;
-          unsigned to = i - 1;
-          enc_utf8(tmp, &len, from);
-          s = u8ident_get_script(from);
-          if (with_sc) {
-            unsigned gc_split, scx_split;
-            enum u8id_gc gc = u8ident_get_gc(from);
-            char *gcname = (char *)u8ident_gc_name(gc);
-            struct local_scx *this_scx = (struct local_scx *)local_get_scx(from);
-            char mgcname[3]; // a copy because the original is read-only
-            char minor[1];   // if a change is not major, but only minor
-            *minor = '\0';
-            strcpy(mgcname, gcname);
-            if ((gc_split = first_major_gc_change(from, to, minor))) {
-              // This is thanksfully dead code for now
-              fprintf(f, "    // SPLIT on GC\n");
-              fprintf(f, "    {0x%X, 0x%X", from, gc_split - 1);
-              if (this_scx) {
-                char *scx = cquote_new(this_scx->scx);
-                fprintf(f, ", SC_%s, GC_%s, \"%s\"},", u8ident_script_name(s),
-                        gcname, scx);
-                fprintf(f, "  //");
-                for (size_t i = 0; i < strlen(this_scx->scx); i++) {
-                  fprintf(f, "%s%s", i ? "," : "",
-                          u8ident_script_name((uint8_t)this_scx->scx[i]));
-                }
-                free(scx);
-              } else {
-                fprintf(f, ", SC_%s, GC_%s, NULL},", u8ident_script_name(s),
-                        gcname);
-              }
-              fprintf(stderr, "U+%X: split GC %s -> %s at U+%X\n", from, gcname,
-                      u8ident_gc_name(u8ident_get_gc(gc_split)), gc_split);
-              if (from == gc_split - 1) {
-                stats.singles++;
-              } else {
-                stats.ranges++;
-              }
-              stats.codepoints += (gc_split - from - 1);
-              from = gc_split;
-              gc = u8ident_get_gc(from);
-              gcname = (char *)u8ident_gc_name(gc);
-              this_scx = (struct local_scx *)local_get_scx(from);
-            } else {
-              if (*minor) {
-                mgcname[0] = *minor;
-                mgcname[1] = '\0'; // we cannot represent L& as enum, so use
-                                   // just GC_L or GC_V
-                fprintf(stderr, "U+%X: minor GC %s -> %s\n", from, gcname,
-                        mgcname);
-              }
-            }
-            while ((scx_split = first_scx_change(from, to))) {
-              fprintf(stderr, "U+%X: split SCX changed at U+%X (s1=%p, s2=%p)\n", from,
-                      scx_split, (void*)local_get_scx(from), (void*)local_get_scx(scx_split));
-              fprintf(f, "    // SPLIT on SCX (prev to U+%X)\n", to);
-              fprintf(f, "    {0x%X, 0x%X", from, scx_split - 1);
-              if (this_scx) {
-                char *scx = cquote_new(this_scx->scx);
-                fprintf(f, ", SC_%s, GC_%s, \"%s\"}, //",
-                        u8ident_script_name(s), mgcname, scx);
-                for (size_t i = 0; i < strlen(this_scx->scx); i++) {
-                  fprintf(f, "%s%s", i ? "," : "",
-                          u8ident_script_name((uint8_t)this_scx->scx[i]));
-                }
-                free(scx);
-              } else {
-                fprintf(f, ", SC_%s, GC_%s, NULL},", u8ident_script_name(s),
-                        mgcname);
-              }
-              fprintf(f, " // %s %s",
-                      s >= FIRST_LIMITED_USE_SCRIPT ? " (Limited)"
-                      : s >= FIRST_EXCLUDED_SCRIPT  ? " (Excluded)"
-                                                    : "",
-                      tmp);
-              if (from == scx_split - 1) {
-                stats.singles++;
-                fprintf(f, "\n");
-              } else {
-                stats.ranges++;
-                enc_utf8(tmp, &len, scx_split - 1);
-                fprintf(f, "..%s\n", tmp);
-              }
-              stats.codepoints += (scx_split - from - 1);
-              from = scx_split;
-              this_scx = (struct local_scx *)local_get_scx(from);
-              enc_utf8(tmp, &len, from);
-            }
-            fprintf(f, "    {0x%X, 0x%X", from, to);
-            if (this_scx) {
-              char *scx = cquote_new(this_scx->scx);
-              fprintf(f, ", SC_%s, GC_%s, \"%s\"}, //", u8ident_script_name(s),
-                      mgcname, scx);
-              for (size_t i = 0; i < strlen(this_scx->scx); i++) {
-                fprintf(f, "%s%s", i ? "," : "",
-                        u8ident_script_name((uint8_t)this_scx->scx[i]));
-              }
-              free(scx);
-            } else
-              fprintf(f, ", SC_%s, GC_%s, NULL},", u8ident_script_name(s),
-                      mgcname);
-            fprintf(f, " // %s %s",
-                    s >= FIRST_LIMITED_USE_SCRIPT ? " (Limited)"
-                    : s >= FIRST_EXCLUDED_SCRIPT  ? " (Excluded)"
-                                                  : "",
-                    tmp);
-          } else {
-            fprintf(f, "    {0x%X, 0x%X", from, to);
-            fprintf(f, "}, // %s%s %s", u8ident_script_name(s),
-                    s >= FIRST_LIMITED_USE_SCRIPT ? " (Limited)"
-                    : s >= FIRST_EXCLUDED_SCRIPT  ? " (Excluded)"
-                                                  : "",
-                    tmp);
-          }
-          if (from == to) {
-            stats.singles++;
-            fprintf(f, "\n");
-          } else {
-            stats.ranges++;
-            enc_utf8(tmp, &len, to);
-            fprintf(f, "..%s\n", tmp);
-          }
-          stats.codepoints += (i - from - 1);
+    } else if (on) { // now off. emit the range
+      if (from <= i - 1) {
+        char tmp[32];
+        size_t len;
+        const unsigned to = i - 1;
+        const uint8_t s = u8ident_get_script(from);
+        enc_utf8(tmp, &len, from);
+        fprintf(f, "    {0x%X, 0x%X}, // %s%s %s", from, to,
+                u8ident_script_name(s), script_kind(s), tmp);
+        if (from == to) {
+          stats.singles++;
+          fprintf(f, "\n");
+        } else {
+          stats.ranges++;
+          enc_utf8(tmp, &len, to);
+          fprintf(f, "..%s\n", tmp);
         }
-        from = i;
-        if (with_sc)
-          s = u8ident_get_script(from);
-        on = false;
+        stats.codepoints += (i - from - 1);
       }
+      from = i;
+      on = false;
     }
+  }
+}
+
+static bool is_mark_gc(const enum u8id_gc gc) {
+  return gc == GC_Mn || gc == GC_Mc || gc == GC_Me;
+}
+
+static bool same_scx(const struct local_scx *s1, const struct local_scx *s2) {
+  // if both are NULL or both are defined and equal, it's equal.
+  return (!s1 && !s2) || (s1 && s2 && strEQ(s1->scx, s2->scx));
+}
+
+// The ranges of the set u from start as struct sc_tr39, with the script, the
+// General_Category and the Script_Extensions. A range ends where the script
+// or the Script_Extensions change, at a mark with another General_Category,
+// and between marks and other characters.
+// Other changes of the General_Category are only recorded as GC_L, if both
+// are letters, or as GC_V.
+static void emit_sc_ranges(FILE *f, const uint32_t start, const uint8_t *u) {
+  for (uint32_t from = start; from < 0x110000; from++) {
+    if (!(BITGET(u, from)))
+      continue;
+    const uint8_t s = u8ident_get_script(from);
+    const enum u8id_gc gc = u8ident_get_gc(from);
+    const struct local_scx *scx = local_get_scx(from);
+    char gcname[3];
+    char tmp[32];
+    size_t len;
+    uint32_t to = from;
+    strcpy(gcname, u8ident_gc_name(gc));
+    for (uint32_t i = from + 1; i < 0x110000 && BITGET(u, i); i++) {
+      const enum u8id_gc gc2 = u8ident_get_gc(i);
+      if (u8ident_get_script(i) != s || !same_scx(scx, local_get_scx(i)))
+        break;
+      if (gc2 != gc) {
+        if (is_mark_gc(gc) || is_mark_gc(gc2))
+          break;
+        // we cannot represent L& as enum, so use just GC_L or GC_V
+        if (gcname[0] != 'V' && gcname[0] == *u8ident_gc_name(gc2))
+          gcname[1] = '\0';
+        else
+          strcpy(gcname, "V");
+      }
+      to = i;
+    }
+    fprintf(f, "    {0x%X, 0x%X, SC_%s, GC_%s", from, to,
+            u8ident_script_name(s), gcname);
+    if (scx) {
+      char *q = cquote_new(scx->scx);
+      fprintf(f, ", \"%s\"}, //", q);
+      for (size_t i = 0; i < strlen(scx->scx); i++) {
+        fprintf(f, "%s%s", i ? "," : "",
+                u8ident_script_name((uint8_t)scx->scx[i]));
+      }
+      free(q);
+    } else
+      fprintf(f, ", NULL},");
+    enc_utf8(tmp, &len, from);
+    fprintf(f, " // %s %s", script_kind(s), tmp);
+    if (from == to) {
+      stats.singles++;
+      fprintf(f, "\n");
+    } else {
+      stats.ranges++;
+      enc_utf8(tmp, &len, to);
+      fprintf(f, "..%s\n", tmp);
+    }
+    stats.codepoints += to - from + 1;
+    from = to;
+  }
+}
+
+// The Canonical_Combining_Class of the marks in the set u, if not 0.
+static void emit_ccc_ranges(FILE *f, const uint8_t *u) {
+  for (uint32_t from = 0x300; from < 0x110000; from++) {
+    const uint8_t ccc = BITGET(u, from) ? u8ident_ccc(from) : 0;
+    char tmp[32];
+    size_t len;
+    uint32_t to = from;
+    if (!ccc)
+      continue;
+    for (uint32_t i = from + 1;
+         i < 0x110000 && BITGET(u, i) && u8ident_ccc(i) == ccc; i++)
+      to = i;
+    enc_utf8(tmp, &len, from);
+    fprintf(f, "    {0x%X, 0x%X, %u}, // %s %s\n", from, to, ccc,
+            u8ident_script_name(u8ident_get_script(from)), tmp);
+    if (from == to)
+      stats.singles++;
+    else
+      stats.ranges++;
+    stats.codepoints += to - from + 1;
+    from = to;
   }
 }
 
@@ -541,7 +476,7 @@ static void gen_c11_all(void) {
       "    {0x00D8, 0x00F6},   {0x00F8, 0x00FF},\n"
       "    // {0x0100, 0x02FF}, // Latin, 2B0-2FF: Modifiers (2EA Bopomofo)\n",
       f);
-  emit_ranges(f, 0xff, u, false);
+  emit_ranges(f, 0xff, u);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   printf("%s:\n  %u ranges, %u singles, %u codepoints\n", "c11_start_list",
@@ -561,7 +496,7 @@ static void gen_c11_all(void) {
         "#endif\n"
         "    {'0', '9'},\n",
         f);
-  emit_ranges(f, 0xff, u, false);
+  emit_ranges(f, 0xff, u);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   printf("%s:\n  %u ranges, %u singles, %u codepoints\n", "c11_cont_list",
@@ -574,7 +509,8 @@ static void gen_c11_all(void) {
   printf("%s created\n", header);
 }
 
-// XID, only recommended scripts and IdTypes, mandate NFC (no MARK)
+// XID, only recommended scripts and IdTypes, mandate NFC: no character which
+// is, or may be not normalized. So no combining mark which may be composed.
 static void gen_unitr39(void) {
   const char *header = "unitr39.h";
 #ifdef HAVE_SYS_STAT_H
@@ -617,7 +553,9 @@ static void gen_unitr39(void) {
       "   Generated by mktr29, do not modify. Modify mktr39.c instead.\n"
       "   UNICODE version %d.%d\n"
       "   Filtered XID_Start/Continue with allowed scripts, safe IDTypes and "
-      "NFC\n"
+      "NFC.\n"
+      "   All characters are NFC_Quick_Check=Yes: a string of them is in NFC,\n"
+      "   if its marks are sorted by their Canonical_Combining_Class.\n"
       "*/\n"
       "\n"
       "#include <stdint.h>\n"
@@ -708,6 +646,12 @@ static void gen_unitr39(void) {
       "    //          Mahj Mlym Nand Orya Sind Sinh Sylo Takr Taml Telu Tirh\n"
       "    const char *scx;\n"
       "};\n"
+      "\n"
+      "struct range_ccc {\n"
+      "    uint32_t from;\n"
+      "    uint32_t to;\n"
+      "    uint8_t ccc; // Canonical_Combining_Class\n"
+      "};\n"
       "\n",
       f);
   fputs("// Filtering allowed scripts, XID_Start, Skipped Ids, !MEDIAL and "
@@ -717,13 +661,13 @@ static void gen_unitr39(void) {
   fputs("#ifndef EXTERN_SCRIPTS\n", f);
   fputs("const struct sc_tr39 tr39_start_list[] = {\n"
         "#ifdef ALLOW_DOLLAR\n"
-        "    {'$', '$', SC_Latin, GC_Sc, NULL},\n" // 24
+        "    {'$', '$', SC_Common, GC_Sc, NULL},\n" // 24
         "#endif\n"
         "    {'A', 'Z', SC_Latin, GC_Lu, NULL},\n"  // 41-5a
-        "    {'_', '_', SC_Latin, GC_Pc, NULL},\n"  // 5f
+        "    {'_', '_', SC_Common, GC_Pc, NULL},\n" // 5f
         "    {'a', 'z', SC_Latin, GC_Ll, NULL},\n", // 61-7a
         f);
-  emit_ranges(f, 0x7b, u, true);
+  emit_sc_ranges(f, 0x7b, u);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   fputs("#else\n", f);
@@ -734,7 +678,7 @@ static void gen_unitr39(void) {
          stats.ranges, stats.singles, stats.codepoints);
 
   memset(&stats, 0, sizeof(stats));
-  static uint8_t c[0x10ffff >> 3];
+  static uint8_t c[0x110000 >> 3];
   memset(c, 0, sizeof(c));
   for (size_t i = 0; i < ARRAY_SIZE(xid_cont_list); i++) {
     struct range_bool r = xid_cont_list[i];
@@ -742,8 +686,9 @@ static void gen_unitr39(void) {
       if (BITGET(u, cp))
         continue;
       uint8_t s = u8ident_get_script(cp);
-      enum u8id_gc gc = u8ident_get_gc(cp);
-      if (s < FIRST_EXCLUDED_SCRIPT && !u8ident_is_MARK(cp) && gc != GC_Mc &&
+      // With the combining marks, but only NFC_Quick_Check=Yes: not the
+      // marks which may be composed with their base, as U+301.
+      if (s < FIRST_EXCLUDED_SCRIPT && !u8ident_maybe_normalized(cp) &&
           !isSkipIdtype(cp) && !isArabicPresentationForm(cp) &&
           !isHalfwidthOrFullwidth(cp)) {
         size_t len;
@@ -786,7 +731,7 @@ static void gen_unitr39(void) {
       f);
   fputs("#ifndef EXTERN_SCRIPTS\n", f);
   fputs("const struct sc_tr39 tr39_cont_list[] = {\n", f);
-  emit_ranges(f, 0x23, c, true);
+  emit_sc_ranges(f, 0x23, c);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   fputs("#else\n", f);
@@ -794,6 +739,24 @@ static void gen_unitr39(void) {
           stats.ranges + stats.singles);
   fputs("#endif\n", f);
   printf("%s:\n  %u ranges, %u singles, %u codepoints\n", "tr39_cont_list",
+         stats.ranges, stats.singles, stats.codepoints);
+  memset(&stats, 0, sizeof(stats));
+
+  fputs("\n// The Canonical_Combining_Class of the marks in tr39_cont_list, "
+        "if not 0.\n"
+        "// Without normalization a sequence of marks must be sorted by it "
+        "to be in NFC.\n",
+        f);
+  fputs("#ifndef EXTERN_SCRIPTS\n", f);
+  fputs("const struct range_ccc tr39_ccc_list[] = {\n", f);
+  emit_ccc_ranges(f, c);
+  fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
+          stats.singles, stats.codepoints);
+  fputs("#else\n", f);
+  fprintf(f, "extern const struct range_ccc tr39_ccc_list[%u];\n",
+          stats.ranges + stats.singles);
+  fputs("#endif\n", f);
+  printf("%s:\n  %u ranges, %u singles, %u codepoints\n", "tr39_ccc_list",
          stats.ranges, stats.singles, stats.codepoints);
   memset(&stats, 0, sizeof(stats));
 
@@ -825,7 +788,7 @@ static void gen_unitr39(void) {
   }
   fputs("#ifndef EXTERN_SCRIPTS\n", f);
   fputs("const struct sc_tr39 tr39_excl_start_list[] = {\n", f);
-  emit_ranges(f, 0x7a, u, true);
+  emit_sc_ranges(f, 0x7a, u);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   fputs("#else\n", f);
@@ -882,7 +845,7 @@ static void gen_unitr39(void) {
 
   fputs("#ifndef EXTERN_SCRIPTS\n", f);
   fputs("const struct sc_tr39 tr39_excl_cont_list[] = {\n", f);
-  emit_ranges(f, 0x23, c, true);
+  emit_sc_ranges(f, 0x23, c);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   fputs("#else\n", f);
@@ -934,7 +897,7 @@ static void gen_unitr39(void) {
   //fputs("#if 0\n", f);
   fputs("#ifndef EXTERN_SCRIPTS\n", f);
   fputs("const struct range_bool tr39_medial_list[] = {\n", f);
-  emit_ranges(f, 0x27, c, false);
+  emit_ranges(f, 0x27, c);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   fputs("#else\n", f);

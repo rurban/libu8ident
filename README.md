@@ -130,6 +130,8 @@ Greek.
 The first allowed undeclared unicode script for an identifier is the
 only allowed one. This qualifies as single-script. More scripts lead
 to parsers errors.
+The allowed combinations do not depend on the order of the scripts, and
+only the scripts of valid identifiers are remembered in the context.
 See <http://www.unicode.org/reports/tr36/#Mixed_Script_Spoofing> and
 <http://www.unicode.org/reports/tr31/>.
 
@@ -216,7 +218,8 @@ than narrow them.
 
 ## Non-spacing Combining marks
 
-- Forbid starting combining marks.
+- Forbid starting combining marks, and marks on a base character of
+  another script.
 - Forbid sequences of the same nonspacing mark. ([TR39#5.4](https://www.unicode.org/reports/tr39/#Optional_Detection))
 - Forbid sequences of more than 4 nonspacing marks (gc=Mn or gc=Me). ([TR39#5.4](https://www.unicode.org/reports/tr39/#Optional_Detection))
 - Forbid sequences of base character + nonspacing mark that look the
@@ -225,6 +228,9 @@ than narrow them.
   example is U+0069 LOWERCASE LETTER I + U+0307 COMBINING DOT ABOVE. ([TR39#5.4](https://www.unicode.org/reports/tr39/#Optional_Detection))
 - Forbid non-spacing marks with base chars already including the non-spacing
   mark, like Ä with DIAERESIS. ([TR39#5.4](https://www.unicode.org/reports/tr39/#Optional_Detection))
+
+The marks are checked in the normalized identifier: canonically
+equivalent identifiers get the same result.
 
 ## Confusables
 
@@ -408,7 +414,8 @@ glaring security hole, waiting to be exploited.
 `u8id_ctx_t u8ident_new_ctx ()`
 
 Generates a new identifier document/context/directory, which
-initializes a new list of seen scripts. Contexts are optional. By
+initializes a new list of seen scripts, and changes to it. Contexts are
+optional. By
 default all checks are done in the same context 0. With compilers and
 interpreters a context is a source file, with filesystems a directory,
 with usernames you may choose if you need to support different
@@ -417,7 +424,9 @@ contexts with usernames to avoid mixups.
 
 `int u8ident_set_ctx (u8id_ctx_t ctx)`
 
-Changes to the context generated with `u8ident_new_ctx`.
+Changes to the context generated with `u8ident_new_ctx`, or with 0 to
+the default context. All other contexts are kept. Returns -1 if there
+is no such context.
 
 `u8id_ctx_t u8ident_copy_ctx (void)`
 
@@ -432,8 +441,11 @@ beforehand. Such as `use utf8 "Greek";` in cperl, or a
 
 `int u8ident_free_ctx (u8id_ctx_t ctx)`
 
-Deletes the context generated with `u8ident_new_ctx`. This is
-optional, all remaining contexts are deleted by `u8ident_free()`.
+Deletes the context generated with `u8ident_new_ctx`, and only this
+one. Returns -1 if there is no such context. Deleting the current
+context changes to the context in which it was generated, deleting
+the default context 0 forgets its scripts. This is optional, all
+remaining contexts are deleted by `u8ident_free()` and `u8ident_init()`.
 
 `int u8ident_free ()`
 
@@ -466,6 +478,14 @@ needs to be freed (fixes #19; internally this uses
 `u8ident_normalize_static` to avoid allocating in the first place,
 see below).
 
+The identifier is checked in its normalized form, so canonically
+equivalent identifiers get the same result. Only its characters must
+be valid before the normalization too: U+212B ANGSTROM SIGN is not
+Allowed, even if its NFC form Å is.
+The scripts of a valid identifier are remembered in the context. The
+scripts of a rejected identifier are only kept for
+`u8ident_existing_scripts` until the next check.
+
 Return values (`enum u8id_errors`):
 
 - 0 - valid without need to normalize.
@@ -473,7 +493,8 @@ Return values (`enum u8id_errors`):
 - 2 - warn about confusable
 - 3 - warn about confusable and need to normalize
 - -1 - invalid character class (only with `U8ID_TR31` checks)
-- -2 - invalid script
+- -2 - invalid script: Limited Use, or with `U8ID_TR31_ALLOWED` and
+  `U8ID_TR31_TR39` not Recommended
 - -3 - invalid mixed scripts
 - -4 - invalid UTF-8 encoding
 - -5 - invalid combining mark run
@@ -596,6 +617,13 @@ enum u8id_errors u8ident_check_buf(const char *buf, const int len,
 Validate a NUL-terminated UTF-8 string or a length-delimited buffer.
 `outnorm` is always set to `NULL` in `libu8ident_c` (normalization is a
 no-op); the argument is kept for API compatibility.
+
+`libu8ident_c` does not normalize, a valid identifier is in NFC: all its
+characters are stable under NFC. This includes the combining marks which
+are never composed with their base, such as the Thai tone marks and the
+Indic vowel signs, if they are in canonical order (else
+`U8ID_ERR_COMBINE`). Marks which may be composed, as U+0301 COMBINING
+ACUTE ACCENT, are `U8ID_ERR_XID`: use the precomposed é.
 
 #### Error codes
 

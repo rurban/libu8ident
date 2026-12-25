@@ -85,7 +85,13 @@ struct ctx_t {
   uint8_t is_chinese : 1;
   uint8_t is_korean : 1;
   uint8_t is_rtl : 1;
+  uint8_t has_greek_confus : 1;
+  uint8_t is_used : 1;
+  uint8_t is_failed : 1;
+  uint8_t ok_count;
+  uint8_t ok_greek_confus : 1;
   uint32_t last_cp;
+  unsigned prev;
   union {
     uint64_t scr64;
     uint8_t scr8[U8ID_SCR_TRESH];
@@ -215,10 +221,6 @@ U8ID_LOCAL const char *u8ident_errstr(int errcode) {
 
 /* ---- Context management ---- */
 
-struct ctx_t ctx[U8ID_CTX_TRESH] = {{0}};
-static u8id_ctx_t i_ctx = 0;
-struct ctx_t *ctxp = NULL;
-
 PREAMBLE2
 
 my %skip_fn = map { $_ => 1 } qw(
@@ -255,11 +257,11 @@ die "unifdef failed on $srcfile (exit @{[$? >> 8]})\n" if ($? >> 8) > 1;
 for my $line (@src) {
 
     # ── Advance past the file header (license, includes, global state) ──────
-    # Skip until we reach the docstring comment before u8ident_new_ctx.
+    # Skip until we reach the comment before the contexts.
     # Print the trigger line itself so it appears in the output, then
     # continue processing normally.
     unless ($in_body) {
-        if ($line =~ /^\/\* Generates a new identifier/) {
+        if ($line =~ m{^// not yet thread-safe}) {
             $in_body = 1;
             print $line;   # emit the first line of the docstring
         }
@@ -368,58 +370,6 @@ U8ID_EXTERN void u8ident_set_maxlength(unsigned maxlen) {
 }
 unsigned u8ident_maxlength(void) { return s_maxlen; }
 
-/* ---- Helper: check if script is in SCX byte-string ---- */
-
-static bool in_SCX(const enum u8id_sc scr, const char *scx) {
-  unsigned char *x = (unsigned char *)scx;
-  while (*x) {
-    if (*x == (unsigned char)scr)
-      return true;
-    x++;
-  }
-  return false;
-}
-
-/* ---- NSM check (non-spacing mark sequences to forbid) ---- */
-static bool nsm_has_base(const wchar_t *letters, const uint32_t base_cp) {
-  if (sizeof(wchar_t) > 2 || base_cp <= UINT16_MAX)
-    return wcschr(letters, (wchar_t)base_cp) != NULL;
-  if (base_cp > 0x10FFFF)
-    return false;
-
-  /* Windows wchar_t strings encode supplementary code points as UTF-16. */
-  const uint32_t supplementary = base_cp - 0x10000;
-  const wchar_t high = (wchar_t)(0xD800 + (supplementary >> 10));
-  const wchar_t low = (wchar_t)(0xDC00 + (supplementary & 0x3FF));
-  const wchar_t *p = letters;
-  while ((p = wcschr(p, high))) {
-    if (p[1] == low)
-      return true;
-    p++;
-  }
-  return false;
-}
-
-
-static bool nsm_check(const uint32_t base_cp, const uint32_t cp) {
-  if (cp == 0x307 && (base_cp == 'i' || base_cp == 0x131 ||
-                       base_cp == 0x237 || base_cp == 0x25F ||
-                       base_cp == 0x284 || base_cp == 0x1DA1 ||
-                       base_cp == 0x10798 || base_cp == 0x1D6A4 ||
-                       base_cp == 0x1D645))
-    return false;
-  for (unsigned i = 0; i < ARRAY_SIZE(nsm_letters); i++) {
-    const struct nsm_ws *l = &nsm_letters[i];
-    if (l->nsm > cp)
-      break;
-    if (l->nsm != cp)
-      continue;
-    if (nsm_has_base(l->letters, base_cp))
-      return false;
-  }
-  return true;
-}
-
 /* ---- UTF-8 helpers ---- */
 
 typedef struct {
@@ -468,259 +418,160 @@ U8ID_LOCAL uint32_t dec_utf8(char **strp) {
   return cp;
 }
 
-/* ---- Core: check_buf (no #if, uses struct pointers) ---- */
-/* FXIME: update from unifdef u8ident.c */
-
-/* Latin is about to be added to a context which already has other scripts.
-   Apply the same TR39_4 rules as when adding those scripts after Latin, so
-   that the result does not depend on the order of the scripts
-   ("xаbc" vs "аbcx"). GREEK_CONFUS_CP is a Greek codepoint confusable with
-   Latin seen before. */
-static enum u8id_errors u8ident_check_latin_after(const struct ctx_t *ctx,
-                                                  uint32_t greek_confus_cp) {
-  const uint8_t *u8p = (ctx->count > 8) ? ctx->u8p : ctx->scr8;
-  int other = 0;
-  for (int i = 0; i < ctx->count; i++) {
-    switch (u8p[i]) {
-    case SC_Bopomofo:
-    case SC_Han:
-    case SC_Hiragana:
-    case SC_Katakana:
-      break; /* allowed CJK combinations with Latin */
-    case SC_Cyrillic:
-      return U8ID_ERR_SCRIPTS;
-    case SC_Greek:
-      if (greek_confus_cp)
-        return U8ID_ERR_CONFUS;
-      other++;
-      break;
-    default:
-      other++;
-    }
-  }
-  /* Latin with not more than one other */
-  return other > 1 ? U8ID_ERR_SCRIPTS : U8ID_EOK;
+/* Decodes the next character at *sp. False if it is ill-formed, or not
+   complete before e. */
+static inline bool u8ident_next_cp(char **sp, const char *e, uint32_t *cp) {
+  const unsigned char c = (unsigned char)**sp;
+  const int len = c < 0x80   ? 1
+                  : c < 0xC0 ? 0
+                  : c < 0xE0 ? 2
+                  : c < 0xF0 ? 3
+                  : c < 0xF8 ? 4
+                             : 0;
+  if (unlikely(!len || len > e - *sp))
+    return false;
+  *cp = dec_utf8(sp);
+  return true;
 }
 
-U8ID_EXTERN enum u8id_errors u8ident_check_buf(const char *buf, const int bufsz,
-                                          char **outnorm) {
+/* ---- Core: check_buf (no #if, uses struct pointers) ---- */
+/* Keep in sync with u8ident_check_buf_impl in u8ident.c */
+
+/* CP is not a TR39 identifier character. The reason may be its script,
+   which is not Recommended. */
+static enum u8id_errors u8ident_err_xid(const uint32_t cp) {
+  const uint8_t scr = u8ident_get_script(cp);
+  if (scr >= FIRST_EXCLUDED_SCRIPT && scr < SC_Unknown)
+    return U8ID_ERR_SCRIPT;
+  return U8ID_ERR_XID;
+}
+
+/* Checks the characters, marks and scripts of the identifier, and adds its
+   scripts to the context. */
+static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
+                                               const char *buf,
+                                               const int bufsz) {
   char *s = (char *)buf;
   const char *e = (char *)&buf[bufsz];
-  struct ctx_t *ctx = u8ident_ctx();
-  enum u8id_errors ret = U8ID_EOK;
-  (void)outnorm;
-
-  uint32_t prev_cp = 0, base_cp = 0, greek_confus_cp = 0;
+  const struct sc_tr39 *tr39;
+  enum u8id_sc basesc = SC_Unknown; /* of the last character with a script */
+  uint32_t cp = 0, prev_cp = 0, base_cp = 0, greek_confus_cp = 0;
   int seq_mn = 0;
-  enum u8id_sc basesc = SC_Unknown;
+  uint8_t prev_ccc = 0;
   bool has_latin = u8ident_has_script_ctx(SC_Latin, ctx);
 
-  uint32_t cp = dec_utf8(&s);
-  const struct sc_tr39 *tr39 = isTR39_start_p(cp);
-  if (unlikely(!tr39)) {
-    ctx->last_cp = cp;
+  if (unlikely(bufsz <= 0)) {
+    ctx->last_cp = 0;
     return U8ID_ERR_XID;
   }
+  if (unlikely(!u8ident_next_cp(&s, e, &cp))) {
+    ctx->last_cp = 0;
+    return U8ID_ERR_ENCODING;
+  }
+  tr39 = isTR39_start_p(cp);
+  if (unlikely(!tr39)) {
+    ctx->last_cp = cp;
+    return u8ident_err_xid(cp);
+  }
 
-  do {
-    enum u8id_sc scr = tr39->sc;
-    bool is_new = false;
-    char *scx = NULL;
+  for (;;) {
+    const enum u8id_sc scr = tr39->sc;
+    const enum u8id_gc gc = tr39->gc;
+    const char *scx = tr39->scx;
+    const bool is_mark = gc == GC_Mn || gc == GC_Mc || gc == GC_Me;
 
-    /* Latin is compatible with most, but check the scripts seen before */
-    if (likely(scr == SC_Latin)) {
-      if (!u8ident_has_script_ctx(SC_Latin, ctx)) {
-        if (ctx->count) {
-          const enum u8id_errors err =
-              u8ident_check_latin_after(ctx, greek_confus_cp);
-          if (unlikely(err != U8ID_EOK)) {
-            ctx->last_cp = err == U8ID_ERR_CONFUS ? greek_confus_cp : cp;
-            return err;
-          }
-        }
-        has_latin = true;
-        u8ident_add_script_ctx(SC_Latin, ctx);
-      }
-      basesc = scr;
-      goto next_cp;
-    }
-
-    /* Disallow Limited Use scripts */
-    if (unlikely(scr >= FIRST_LIMITED_USE_SCRIPT)) {
-      ctx->last_cp = cp;
-      return U8ID_ERR_SCRIPT;
-    }
-    /* Disallow bidi formatting */
-    if (unlikely(!ctx->is_rtl && u8ident_is_bidi(cp))) {
-      ctx->last_cp = cp;
-      return U8ID_ERR_SCRIPT;
-    }
-
-    /* Common/Inherited SCX handling */
-    if (scr == SC_Common || scr == SC_Inherited) {
-      tr39 = u8ident_get_tr39(cp);
-      if (tr39 && tr39->scx) {
-        scx = (char *)tr39->scx;
-        const enum u8id_gc gc = tr39->gc;
-        int n = 0;
-        if (ctx->count) {
-          if (!ctx->is_japanese &&
-              ((cp >= 0x30FC && cp <= 0x30FE) || cp == 0xFF70)) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-          if (!has_latin) {
-            if (strEQc(scx, "\x11\x12") && !ctx->is_japanese) {
-              ctx->last_cp = cp;
-              return U8ID_ERR_SCRIPTS;
-            }
-            if (strEQc(scx, "\x06\x0e\x0f\x11\x12") && !ctx->is_japanese &&
-                !ctx->has_han && !ctx->is_korean) {
-              ctx->last_cp = cp;
-              return U8ID_ERR_SCRIPTS;
-            }
-          }
-        }
-        if (gc == GC_Mn || gc == GC_Mc) {
-          if (!ctx->count || basesc == SC_Unknown) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (!in_SCX(basesc, tr39->scx)) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (cp == prev_cp) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (gc == GC_Mn && ++seq_mn > 4) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          } else if (!nsm_check(base_cp, cp)) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_COMBINE;
-          }
-        } else {
-          seq_mn = 0;
-        }
-        char *x = scx;
-        while (*x) {
-          n += u8ident_has_script_ctx(*x, ctx) ? 1 : 0;
-          x++;
-        }
-        if (!n)
-          is_new = true;
-      }
-    } else {
-      base_cp = cp;
-    }
-
-    /* remember a Latin confusable Greek for a later Latin */
-    if (scr == SC_Greek && !has_latin && !greek_confus_cp &&
-        u8ident_is_greek_latin_confus(cp))
-      greek_confus_cp = cp;
-
-    /* New script detection */
-    if (!is_new && !(scr == SC_Common || scr == SC_Inherited))
-      is_new = !u8ident_has_script_ctx(scr, ctx);
-
-    if (is_new) {
-      if (unlikely(scr >= FIRST_LIMITED_USE_SCRIPT)) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_SCRIPT;
-      }
-      if (ctx->count) {
-        if (scr == SC_Bopomofo) {
-          if (unlikely(!ctx->has_han && !has_latin)) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-          goto add_ok;
-        } else if (scr == SC_Han) {
-          if (unlikely(!(ctx->is_chinese || ctx->is_japanese ||
-                         ctx->is_korean || has_latin))) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-          goto add_ok;
-        } else if (scr == SC_Katakana || scr == SC_Hiragana) {
-          if (unlikely(!(ctx->is_japanese || ctx->has_han || has_latin))) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_SCRIPTS;
-          }
-          goto add_ok;
-        } else if (scr == SC_Common || scr == SC_Inherited) {
-          goto add_ok;
-        }
-        /* TR39_4: max 2 scripts, no Cyrillic */
-        if (ctx->count >= 2 || scr == SC_Cyrillic) {
-          ctx->last_cp = cp;
-          return U8ID_ERR_SCRIPTS;
-        }
-        /* Greek confusable check */
-        if (scr == SC_Greek && has_latin) {
-          if (u8ident_is_greek_latin_confus(cp)) {
-            ctx->last_cp = cp;
-            return U8ID_ERR_CONFUS;
-          }
-          goto add_ok;
-        }
-        /* any other Recommended script only together with Latin */
-        if (!has_latin) {
-          ctx->last_cp = cp;
-          return U8ID_ERR_SCRIPTS;
-        }
-      }
-add_ok:
-      basesc = scr;
-      if (!u8ident_has_script_ctx(scr, ctx))
-        u8ident_add_script_ctx(scr, ctx);
-    } else if (scr != SC_Common && scr != SC_Inherited) {
-      basesc = scr;
-      base_cp = cp;
-    } else {
-      /* Existing Common/Inherited without SCX */
-      if (scr == SC_Greek && has_latin &&
-          u8ident_is_greek_latin_confus(cp)) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_CONFUS;
-      }
-      const enum u8id_gc gc = tr39->gc;
-      if (gc == GC_Mn || gc == GC_Me) {
-        if (cp == prev_cp) {
-          ctx->last_cp = cp;
-          return U8ID_ERR_COMBINE;
-        } else if (++seq_mn > 4) {
-          ctx->last_cp = cp;
-          return U8ID_ERR_COMBINE;
-        } else if (!nsm_check(base_cp, cp)) {
-          ctx->last_cp = cp;
-          return U8ID_ERR_COMBINE;
-        }
-      }
-      if (basesc == SC_Unknown &&
-          (gc == GC_Mn || gc == GC_Me || gc == GC_Mc)) {
+    if (is_mark) {
+      /* Not normalized: only marks in canonical order are in NFC */
+      const uint8_t ccc = u8ident_tr39_ccc(cp);
+      if (unlikely(ccc && ccc < prev_ccc)) {
         ctx->last_cp = cp;
         return U8ID_ERR_COMBINE;
       }
+      prev_ccc = ccc;
+      if (unlikely(!u8ident_check_mark(cp, gc != GC_Mc, scr, scx, basesc,
+                                       base_cp, prev_cp, &seq_mn))) {
+        ctx->last_cp = cp;
+        return U8ID_ERR_COMBINE;
+      }
+    } else {
+      seq_mn = 0;
+      prev_ccc = 0;
+      base_cp = cp;
     }
 
-next_cp:
+    if (scr == SC_Common || scr == SC_Inherited) {
+      /* U+30FC KATAKANA-HIRAGANA PROLONGED SOUND MARK only continues a
+         kana run, not a Latin one. */
+      if (unlikely(cp == 0x30FC && basesc != SC_Hiragana &&
+                   basesc != SC_Katakana)) {
+        ctx->last_cp = cp;
+        return U8ID_ERR_SCRIPTS;
+      }
+      goto next; /* Common and Inherited mix with all scripts */
+    }
+
+    /* A new script: may it be mixed with the scripts seen before? */
+    if (scr == SC_Latin ? !has_latin : !u8ident_has_script_ctx(scr, ctx)) {
+      enum u8id_errors err = u8ident_check_mix(ctx, scr, U8ID_PROFILE_TR39_4);
+      if (err == U8ID_EOK && scr == SC_Latin && ctx->has_greek_confus)
+        err = U8ID_ERR_CONFUS;
+      if (unlikely(err != U8ID_EOK)) {
+        ctx->last_cp =
+            err == U8ID_ERR_CONFUS && greek_confus_cp ? greek_confus_cp : cp;
+        return err;
+      }
+      u8ident_add_script_ctx(scr, ctx);
+      if (scr == SC_Latin)
+        has_latin = true;
+    }
+    /* Some Greek may mix with Latin, only not the confusables.
+       Remember them for a later Latin. */
+    if (scr == SC_Greek && u8ident_is_greek_latin_confus(cp)) {
+      if (has_latin) {
+        ctx->last_cp = cp;
+        return U8ID_ERR_CONFUS;
+      }
+      ctx->has_greek_confus = 1;
+      greek_confus_cp = cp;
+    }
+    if (!is_mark)
+      basesc = scr;
+
+  next:
     prev_cp = cp;
-    cp = dec_utf8(&s);
-    if (likely(s <= e && cp != 0)) {
-      tr39 = isTR39_cont_p(cp);
-      if (unlikely(!tr39))
-        tr39 = isTR39_start_p(cp);
-      if (unlikely(!tr39)) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_XID;
-      }
-      if (s == e && u8ident_is_tr39_MEDIAL(cp)) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_XID;
-      }
+    if (s >= e || !*s)
+      break;
+    if (unlikely(!u8ident_next_cp(&s, e, &cp))) {
+      ctx->last_cp = 0;
+      return U8ID_ERR_ENCODING;
     }
-  } while (s <= e);
+    tr39 = isTR39_cont_p(cp);
+    if (unlikely(!tr39))
+      tr39 = isTR39_start_p(cp);
+    if (unlikely(!tr39)) {
+      ctx->last_cp = cp;
+      return u8ident_err_xid(cp);
+    }
+    if ((s >= e || !*s) && u8ident_is_tr39_MEDIAL(cp)) {
+      ctx->last_cp = cp;
+      return U8ID_ERR_XID;
+    }
+  }
+  return U8ID_EOK;
+}
 
+/* Only the scripts of a valid identifier are remembered in the context:
+   the scripts of a rejected one are kept for `u8ident_existing_scripts`
+   only, until the next check. */
+U8ID_EXTERN enum u8id_errors u8ident_check_buf(const char *buf, const int bufsz,
+                                          char **outnorm) {
+  struct ctx_t *ctx = u8ident_ctx();
+  enum u8id_errors ret;
+  (void)outnorm;
+  u8ident_begin_ctx(ctx);
+  ret = u8ident_check_buf_impl(ctx, buf, bufsz);
+  if (ret < 0)
+    ctx->is_failed = 1;
   return ret;
 }
 

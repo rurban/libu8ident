@@ -50,33 +50,95 @@
 extern unsigned s_u8id_options;
 
 // not yet thread-safe
-struct ctx_t ctx[U8ID_CTX_TRESH] = {0}; // pre-allocate 5 contexts
-static u8id_ctx_t i_ctx = 0;
-struct ctx_t *ctxp = NULL; // if more than 5 contexts
+// The contexts are a set: every context lives until it is deleted.
+static struct ctx_t ctx0[U8ID_CTX_TRESH]; // the first 5 need no allocation
+static struct ctx_t *ctxp = ctx0;         // all contexts. With more than 5
+                                          // on the heap
+static u8id_ctx_t n_ctx = U8ID_CTX_TRESH; // the size of ctxp
+static u8id_ctx_t i_ctx = 0; // the current context. 0 is the default context
+
+/* The context i, or NULL if there is none. The default context 0 always
+   exists. */
+static struct ctx_t *ctx_at(const u8id_ctx_t i) {
+  return i < n_ctx && (i == 0 || ctxp[i].is_used) ? &ctxp[i] : NULL;
+}
+
+/* Forgets the scripts of the context. */
+static void ctx_clear(struct ctx_t *c) {
+  if (c->count > U8ID_SCR_TRESH)
+    free(c->u8p);
+#ifdef HAVE_CONFUS
+  if (c->htab) {
+    free_htab(c->htab);
+    free_htab(c->htab1);
+  }
+  free(c->htab);
+  free(c->htab1);
+#endif
+  memset(c, 0, sizeof(*c));
+}
+
+static void ctx_set_flags(struct ctx_t *c, const uint8_t scr) {
+  if (scr == SC_Han)
+    c->has_han = 1;
+  else if (scr == SC_Bopomofo)
+    c->is_chinese = 1;
+  else if (scr == SC_Katakana || scr == SC_Hiragana)
+    c->is_japanese = 1;
+  else if (scr == SC_Hangul)
+    c->is_korean = 1;
+  else if (scr == SC_Hebrew || scr == SC_Arabic)
+    c->is_rtl = 1;
+}
+
+/* Before the check of an identifier. Only the scripts of valid identifiers
+   are remembered: if the last identifier was rejected, its scripts were
+   only kept for `u8ident_existing_scripts`, and are forgotten now. */
+U8ID_LOCAL void u8ident_begin_ctx(struct ctx_t *c) {
+  if (unlikely(c->is_failed)) {
+    const uint8_t *u8p;
+    if (c->count > U8ID_SCR_TRESH && c->ok_count <= U8ID_SCR_TRESH) {
+      uint8_t *p = c->u8p;
+      memcpy(c->scr8, p, U8ID_SCR_TRESH);
+      free(p);
+    }
+    c->count = c->ok_count;
+    c->has_greek_confus = c->ok_greek_confus;
+    c->is_failed = 0;
+    c->has_han = c->is_chinese = c->is_japanese = c->is_korean = c->is_rtl = 0;
+    u8p = (c->count > U8ID_SCR_TRESH) ? c->u8p : c->scr8;
+    for (unsigned i = 0; i < c->count; i++)
+      ctx_set_flags(c, u8p[i]);
+  }
+  c->ok_count = c->count;
+  c->ok_greek_confus = c->has_greek_confus;
+}
 
 /* Generates a new identifier document/context/directory, which
-   initializes a new list of seen scripts. */
+   initializes a new list of seen scripts, and changes to it. */
 U8ID_EXTERN u8id_ctx_t u8ident_new_ctx(void) {
   // thread-safety later
-  u8id_ctx_t i = ++i_ctx;
-  if (i == U8ID_CTX_TRESH) {
-    ctxp = (struct ctx_t *)calloc(U8ID_CTX_TRESH + 1, sizeof(struct ctx_t));
-    if (!ctxp) {
-      fprintf(stderr, "u8ident: out of memory\n"); abort();
-    }
-    // extra work, just for debugging. we never access these
-    memcpy(ctxp, &ctx, U8ID_CTX_TRESH * sizeof(struct ctx_t));
-  } else if (i > U8ID_CTX_TRESH) {
-    struct ctx_t *p = (struct ctx_t *)realloc(ctxp, (i + 1) * sizeof(struct ctx_t));
+  u8id_ctx_t i = 1;
+  while (i < n_ctx && ctxp[i].is_used) // the first deleted one
+    i++;
+  if (i == n_ctx) {
+    const u8id_ctx_t n = n_ctx * 2;
+    struct ctx_t *p = (struct ctx_t *)(
+        ctxp == ctx0 ? malloc(n * sizeof(*p)) : realloc(ctxp, n * sizeof(*p)));
     if (!p) {
-      fprintf(stderr, "u8ident: out of memory\n"); abort();
+      fprintf(stderr, "u8ident: out of memory\n");
+      abort();
     }
+    if (ctxp == ctx0)
+      memcpy(p, ctx0, sizeof(ctx0));
+    memset(&p[n_ctx], 0, (n - n_ctx) * sizeof(*p));
     ctxp = p;
-    memset(&ctxp[i], 0, sizeof(struct ctx_t));
-  } else {
-    ctxp = &ctx[i];
+    n_ctx = n;
   }
-  return i_ctx;
+  ctxp[i].is_used = 1;
+  ctxp[i].prev = i_ctx;
+  i_ctx = i;
+  return i;
 }
 
 U8ID_LOCAL struct ctx_t *u8ident_ctx(void);
@@ -96,31 +158,38 @@ U8ID_LOCAL struct ctx_t *u8ident_ctx(void);
        u8ident_free_ctx(saved);
 */
 U8ID_EXTERN u8id_ctx_t u8ident_copy_ctx(void) {
-  const struct ctx_t *old = u8ident_ctx();
-  u8id_ctx_t new_i = u8ident_new_ctx();
-  struct ctx_t *newc =
-      (new_i < U8ID_CTX_TRESH) ? &ctx[new_i] : &ctxp[new_i];
-  memcpy(newc, old, sizeof(struct ctx_t));
-  if (old->count > 8 && old->u8p) {
-    newc->u8p = malloc(old->count);
+  const u8id_ctx_t old_i = i_ctx;
+  u8ident_begin_ctx(&ctxp[old_i]);
+  const u8id_ctx_t new_i = u8ident_new_ctx(); // may move the contexts
+  const struct ctx_t *old = &ctxp[old_i];
+  struct ctx_t *newc = &ctxp[new_i];
+  *newc = *old;
+  newc->is_used = 1;
+  newc->prev = old_i;
+  if (old->count > U8ID_SCR_TRESH) {
+    // u8ident_add_script_ctx extends it in steps of 8
+    newc->u8p = (uint8_t *)malloc((old->count + 7U) & ~7U);
     memcpy(newc->u8p, old->u8p, old->count);
   }
+#ifdef HAVE_CONFUS
+  // the seen identifiers are not copied
+  newc->htab = NULL;
+  newc->htab1 = NULL;
+#endif
   return new_i;
 }
 
-/* Changes to the context previously generated with `u8ident_new_ctx`. */
+/* Changes to the context previously generated with `u8ident_new_ctx`,
+   or with 0 to the default context. Returns -1 if there is no such context. */
 U8ID_EXTERN int u8ident_set_ctx(u8id_ctx_t i) {
-  if (i <= i_ctx) {
-    i_ctx = i;
-    return 0;
-  } else
+  if (!ctx_at(i))
     return -1;
+  i_ctx = i;
+  return 0;
 }
 
-/* Changes to the context previously generated with `u8ident_new_ctx`. */
-U8ID_LOCAL struct ctx_t *u8ident_ctx(void) {
-  return (i_ctx < U8ID_CTX_TRESH) ? &ctx[i_ctx] : &ctxp[i_ctx];
-}
+/* The current context */
+U8ID_LOCAL struct ctx_t *u8ident_ctx(void) { return &ctxp[i_ctx]; }
 
 // search in linear vector of scripts per ctx
 U8ID_LOCAL bool u8ident_has_script_ctx(const uint8_t scr, const struct ctx_t *c) {
@@ -141,38 +210,176 @@ U8ID_LOCAL bool u8ident_has_script(const uint8_t scr) {
 U8ID_LOCAL int u8ident_add_script_ctx(const uint8_t scr, struct ctx_t *c) {
   if (scr < 2 || scr >= FIRST_LIMITED_USE_SCRIPT)
     return -1;
-  int i = c->count;
-  if (unlikely(i == 8)) {
-    uint8_t *p = malloc(16);
-    memcpy(p, c->scr8, 8);
-    c->u8p = p;
-    c->u8p[i] = scr;
-  } else if (unlikely(i > 8 && (i & 7) == 7)) {
-    c->u8p = realloc(c->u8p, i + 8);
-    c->u8p[i] = scr;
+  const unsigned i = c->count;
+  if (likely(i < U8ID_SCR_TRESH)) {
+    c->scr8[i] = scr;
   } else {
-    if (i > 8) {
-      if (!c->u8p) {
-        c->u8p = calloc(16, 1);
-        memcpy(c->u8p, c->scr8, 8);
-      }
-      c->u8p[i] = scr;
-    } else {
-      c->scr8[i] = scr;
+    if ((i & 7) == 0) { // full. 8 more
+      uint8_t *p = (uint8_t *)(i == U8ID_SCR_TRESH ? malloc(16)
+                                                   : realloc(c->u8p, i + 8));
+      if (!p)
+        return -1;
+      if (i == U8ID_SCR_TRESH)
+        memcpy(p, c->scr8, U8ID_SCR_TRESH);
+      c->u8p = p;
     }
+    c->u8p[i] = scr;
   }
-  if (scr == SC_Han)
-    c->has_han = 1;
-  else if (scr == SC_Bopomofo)
-    c->is_chinese = 1;
-  else if (scr == SC_Katakana || scr == SC_Hiragana)
-    c->is_japanese = 1;
-  else if (scr == SC_Hangul)
-    c->is_korean = 1;
-  else if (scr == SC_Hebrew || scr == SC_Arabic)
-    c->is_rtl = 1;
+  ctx_set_flags(c, scr);
   c->count++;
   return 0;
+}
+
+/* May the script SCR be added to the scripts of the context, with the
+   TR39#5.2 restriction level PROFILE? Only for the profiles which restrict
+   the mix of scripts: 1 - 4 and TR39_4.
+   The result only depends on the set of scripts, not on their order. Greek
+   with Latin in TR39_4 depends on the Greek letters too, which the caller
+   checks. */
+U8ID_LOCAL enum u8id_errors u8ident_check_mix(const struct ctx_t *c,
+                                              const uint8_t scr,
+                                              const enum u8id_profile profile) {
+  const uint8_t *u8p = (c->count > U8ID_SCR_TRESH) ? c->u8p : c->scr8;
+  bool latin = false, cyrillic = false, greek = false;
+  unsigned cjk = 0;   // of Hiragana or Katakana, Bopomofo, Hangul
+  unsigned other = 0; // not Latin, nor Han, nor one of the above
+  if (!c->count) // a single script
+    return U8ID_EOK;
+  if (profile <= U8ID_PROFILE_2)
+    return U8ID_ERR_SCRIPTS;
+  for (unsigned i = 0; i <= c->count; i++) {
+    switch (i < c->count ? u8p[i] : scr) {
+    case SC_Latin:
+      latin = true;
+      break;
+    case SC_Han:
+      break;
+    case SC_Hiragana:
+    case SC_Katakana:
+      cjk |= 1;
+      break;
+    case SC_Bopomofo:
+      cjk |= 2;
+      break;
+    case SC_Hangul:
+      cjk |= 4;
+      break;
+    case SC_Cyrillic:
+      cyrillic = true;
+      other++;
+      break;
+    case SC_Greek:
+      greek = true;
+      other++;
+      break;
+    default:
+      other++;
+    }
+  }
+  // Highly Restrictive: Latin + Han + Hiragana + Katakana,
+  // Latin + Han + Bopomofo, or Latin + Han + Hangul
+  if (!other)
+    return (cjk & (cjk - 1)) ? U8ID_ERR_SCRIPTS : U8ID_EOK;
+  if (profile == U8ID_PROFILE_3)
+    return U8ID_ERR_SCRIPTS;
+  // Moderately Restrictive: Latin and one other script, but not Cyrillic
+  // nor Greek. TR39_4 allows Greek.
+  if (other > 1 || !latin || c->count > 1 || cyrillic ||
+      (greek && profile != U8ID_PROFILE_TR39_4))
+    return U8ID_ERR_SCRIPTS;
+  return U8ID_EOK;
+}
+
+/* check if the script scr is in the SCX list */
+U8ID_LOCAL bool in_SCX(const uint8_t scr, const char *scx) {
+  const unsigned char *x = (const unsigned char *)scx;
+  while (*x) {
+    if (*x == scr)
+      return true;
+    x++;
+  }
+  return false;
+}
+
+static bool nsm_has_base(const wchar_t *letters, const uint32_t base_cp) {
+  if (sizeof(wchar_t) > 2 || base_cp <= UINT16_MAX)
+    return wcschr(letters, (wchar_t)base_cp) != NULL;
+  if (base_cp > 0x10FFFF)
+    return false;
+
+  // Windows wchar_t strings encode supplementary code points as UTF-16.
+  const uint32_t supplementary = base_cp - 0x10000;
+  const wchar_t high = (wchar_t)(0xD800 + (supplementary >> 10));
+  const wchar_t low = (wchar_t)(0xDC00 + (supplementary & 0x3FF));
+  const wchar_t *p = letters;
+  while ((p = wcschr(p, high))) {
+    if (p[1] == low)
+      return true;
+    p++;
+  }
+  return false;
+}
+
+/* TR39#5.5 "Forbid sequences of base character + nonspacing mark that look the
+   same as or confusingly similar to the base character alone", like i + DOT
+   ABOVE  */
+/* Also forbid non-spacing marks with base chars already including the
+   non-spacing mark, like Ä with DIAERESIS.
+ */
+U8ID_LOCAL bool nsm_check(const uint32_t base_cp, const uint32_t cp) {
+  if (cp == 0x307 && (base_cp == 'i' || base_cp == 0x131 // dotless i
+                      || base_cp == 0x237                // dotless j
+                      || base_cp == 0x25F     // dotless j with stroke
+                      || base_cp == 0x284     // dotless j with stroke and hook
+                      || base_cp == 0x1DA1    // dotless j with stroke
+                      || base_cp == 0x10798   // dotless i
+                      || base_cp == 0x1D6A4   // dotless j
+                      || base_cp == 0x1D645)) // dotless j
+    return false;
+  // Todo: check the 10 different STROKE Mn's: SHORT BAR OVERLAY, LONG BAR
+  // OVERLAY, LIGHT CENTRALIZATION STROKE BELOW, STRONG CENTRALIZATION STROKE
+  // BELOW, ...
+
+  for (unsigned i = 0; i < ARRAY_SIZE(nsm_letters); i++) {
+    const struct nsm_ws *l = &nsm_letters[i];
+    if (l->nsm > cp)
+      break;
+    if (l->nsm != cp)
+      continue;
+    if (nsm_has_base(l->letters, base_cp))
+      return false;
+  }
+  return true;
+}
+
+/* May the combining mark CP (Mn, Me or Mc) of the script SCR and with the
+   Script_Extensions SCX, or NULL, follow the base character BASE_CP of the
+   script BASESC? PREV_CP is the character before, SEQ_MN counts the
+   nonspacing marks (Mn, Me) in a row. */
+U8ID_LOCAL bool u8ident_check_mark(const uint32_t cp, const bool nonspacing,
+                                   const uint8_t scr, const char *scx,
+                                   const uint8_t basesc,
+                                   const uint32_t base_cp,
+                                   const uint32_t prev_cp, int *seq_mn) {
+  // Disallow combiners without any base char, which does have a script
+  if (basesc == SC_Unknown)
+    return false;
+  // Check combiners against the script of the base
+  if (scx ? !in_SCX(basesc, scx)
+          : (scr != SC_Common && scr != SC_Inherited && scr != basesc))
+    return false;
+  if (!nonspacing)
+    return true;
+  // TR39#5.4 "Forbid sequences of the same nonspacing mark"
+  if (cp == prev_cp)
+    return false;
+  // TR39#5.4 "Forbid sequences of more than 4 nonspacing marks (gc=Mn or
+  // gc=Me)"
+  if (++*seq_mn > 4)
+    return false;
+  // TR39#5.5 "Forbid sequences of base character + nonspacing mark that look
+  // the same as or confusingly similar to the base character alone"
+  return nsm_check(base_cp, cp);
 }
 
 static inline bool linear_search(const uint32_t cp,
@@ -278,6 +485,14 @@ U8ID_LOCAL bool u8ident_is_MEDIAL(uint32_t cp) {
 #ifndef NO_UNITR39
 U8ID_LOCAL bool u8ident_is_tr39_MEDIAL(uint32_t cp) {
   return range_bool_search(cp, tr39_medial_list, ARRAY_SIZE(tr39_medial_list));
+}
+/* The Canonical_Combining_Class of a mark in tr39_cont_list. Without
+   normalization only marks sorted by it are in NFC. */
+U8ID_LOCAL uint8_t u8ident_tr39_ccc(const uint32_t cp) {
+  const struct range_ccc *r = (const struct range_ccc *)binary_search(
+      cp, (char *)tr39_ccc_list, ARRAY_SIZE(tr39_ccc_list),
+      sizeof(*tr39_ccc_list));
+  return r ? r->ccc : 0;
 }
 #endif
 U8ID_LOCAL bool u8ident_is_bidi(const uint32_t cp) {
@@ -400,21 +615,14 @@ U8ID_EXTERN const char *u8ident_script_name(const int scr) {
 
 /* returns the failing codepoint, which failed in the last check. */
 U8ID_EXTERN uint32_t u8ident_failed_char(const u8id_ctx_t i) {
-  if (i <= i_ctx) {
-    const struct ctx_t *c = (i_ctx < U8ID_CTX_TRESH) ? &ctx[i] : &ctxp[i];
-    return c->last_cp;
-  } else {
-    return 0;
-  }
+  const struct ctx_t *c = ctx_at(i);
+  return c ? c->last_cp : 0;
 }
 /* returns the constant script name, which failed in the last check. */
 U8ID_EXTERN const char *u8ident_failed_script_name(const u8id_ctx_t i) {
-  if (i <= i_ctx) {
-    const struct ctx_t *c = (i_ctx < U8ID_CTX_TRESH) ? &ctx[i] : &ctxp[i];
-    const uint32_t cp = c->last_cp;
-    if (cp > 0)
-      return u8ident_script_name(u8ident_get_script(cp));
-  }
+  const struct ctx_t *c = ctx_at(i);
+  if (c && c->last_cp > 0)
+    return u8ident_script_name(u8ident_get_script(c->last_cp));
   return NULL;
 }
 
@@ -423,43 +631,38 @@ U8ID_EXTERN const char *u8ident_failed_script_name(const u8id_ctx_t i) {
    0, 1, 2 are always included by default.
 */
 U8ID_EXTERN int u8ident_add_script(uint8_t scr) {
-  return u8ident_add_script_ctx(scr, u8ident_ctx());
+  struct ctx_t *c = u8ident_ctx();
+  u8ident_begin_ctx(c);
+  return u8ident_add_script_ctx(scr, c);
 }
 
-/* Deletes the context generated with `u8ident_new_ctx`. This is
-   optional, all remaining contexts are deleted by `u8ident_free` */
+/* Deletes the context generated with `u8ident_new_ctx`, and only this one.
+   Deleting the default context 0 forgets its scripts. Returns -1 if there
+   is no such context. If it was the current context, changes to the context
+   in which it was generated, or to the default context if that is deleted.
+   This is optional, all remaining contexts are deleted by `u8ident_free` */
 U8ID_EXTERN int u8ident_free_ctx(u8id_ctx_t i) {
-  if (i_ctx < U8ID_CTX_TRESH)
-    ctxp = &ctx[0];
-  if (i <= i_ctx) {
-    if (ctxp[i].count > 8)
-      free(ctxp[i].u8p);
-#ifdef HAVE_CONFUS
-    if (ctxp[i].htab) {
-      free_htab(ctxp[i].htab);
-      free_htab(ctxp[i].htab1);
-    }
-    free(ctxp[i].htab);
-    free(ctxp[i].htab1);
-#endif
-    memset(&ctxp[i], 0, sizeof(u8id_ctx_t));
-    if (i > 0)
-      i_ctx = i - 1; // switch to the previous context
-    else
-      i_ctx = 0; // deleting 0 will lead to a reset
-    return 0;
-  } else
+  struct ctx_t *c = ctx_at(i);
+  if (!c)
     return -1;
+  const u8id_ctx_t prev = c->prev;
+  ctx_clear(c);
+  if (i == i_ctx)
+    i_ctx = ctx_at(prev) ? prev : 0;
+  return 0;
 }
 
 /* End this library, cleaning up all internal structures. */
 U8ID_EXTERN void u8ident_free(void) {
-  for (u8id_ctx_t i = 0; i <= i_ctx; i++) {
-    u8ident_free_ctx(i);
-  }
-  if (i_ctx >= U8ID_CTX_TRESH) {
+  for (u8id_ctx_t i = 0; i < n_ctx; i++)
+    ctx_clear(&ctxp[i]);
+  if (ctxp != ctx0) {
     free(ctxp);
+    ctxp = ctx0;
+    n_ctx = U8ID_CTX_TRESH;
+    memset(ctx0, 0, sizeof(ctx0));
   }
+  i_ctx = 0;
 #ifdef HAVE_CROARING
   u8ident_roar_free();
 #endif
@@ -481,9 +684,9 @@ U8ID_EXTERN void u8ident_free(void) {
    }
 */
 U8ID_EXTERN const char *u8ident_existing_scripts(const u8id_ctx_t i) {
-  if (unlikely(i > i_ctx))
+  const struct ctx_t *c = ctx_at(i);
+  if (unlikely(!c))
     return NULL;
-  const struct ctx_t *c = (i_ctx < U8ID_CTX_TRESH) ? &ctx[i] : &ctxp[i];
   const uint8_t *u8p = (c->count > 8) ? c->u8p : c->scr8;
   /* First pass: compute exact allocation size. */
   size_t len = 1; /* NUL terminator */
