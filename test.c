@@ -859,10 +859,8 @@ void test_mixed_scripts_with_ctx(void) {
 
   u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 0);
   ret = u8ident_check((const uint8_t *)"أحرارًا", NULL);
-  // huh? 6 norms, but 5 not?
-  if (is_profile_6())
-    CHECK_RET(ret, U8ID_EOK_NORM, 0);
-  else if (tr31 == U8ID_TR31_TR39)
+  // already NFC: only decomposing norms change it
+  if (tr31 == U8ID_TR31_TR39 && !is_profile_6())
     CHECK_RET(ret, U8ID_ERR_XID, 0);
   else {
 #if U8ID_NORM == NFD || U8ID_NORM == NFKD || U8ID_NORM == FCD
