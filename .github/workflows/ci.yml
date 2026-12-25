@@ -21,7 +21,7 @@ jobs:
           - gcc
           - clang
     steps:
-    - uses: actions/checkout@71cf2267d89c5cb81562390fa70a37fa40b1305e # v6-beta
+    - uses: actions/checkout@v6-beta
       with:
         fetch-depth: 1
     - run: git ls-files -z | xargs -0 touch -c -t 202001010000
@@ -40,7 +40,7 @@ jobs:
       run: make dist pkg && echo ${{ github.sha }} > Release.txt; sha256sum libu8ident-*-x86_64-pc-linux-gnu.tar.gz > linux.sha256
     - name: Release
       continue-on-error: true
-      uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      uses: softprops/action-gh-release@v3.0.3
       if: matrix.CFLAGS == '' && matrix.CC == 'gcc' && startsWith(github.ref, 'refs/tags/')
       with:
         files: |
@@ -54,7 +54,7 @@ jobs:
     runs-on: macOS-latest
     steps:
     - name: checkout
-      uses: actions/checkout@71cf2267d89c5cb81562390fa70a37fa40b1305e # v6-beta
+      uses: actions/checkout@v6-beta
     - run: git ls-files -z | xargs -0 touch -c -t 202001010000
     - run: brew install autoconf automake libtool m4
     - run: autoreconf -fi
@@ -75,7 +75,7 @@ jobs:
     steps:
       # see https://github.com/msys2/setup-msys2
     - name: setup-msys2
-      uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      uses: msys2/setup-msys2@v2.33.0
       with:
         path-type: minimal
         update: true
@@ -93,7 +93,7 @@ jobs:
     - run: reg add "HKLM\Software\Microsoft\Windows\Windows Error Reporting" /f /v DontShowUI /d 1
     - run: git config --global core.autocrlf input
     - name: checkout
-      uses: actions/checkout@71cf2267d89c5cb81562390fa70a37fa40b1305e # v6-beta
+      uses: actions/checkout@v6-beta
     - shell: msys2 {0}
       run: git ls-files -z | xargs -0 touch -c -t 202001010000
     - shell: msys2 {0}
@@ -107,7 +107,7 @@ jobs:
     - shell: msys2 {0}
       run: make pkg && sha256sum libu8ident-*-x86_64-w64-mingw32.zip > mingw.sha256
     - name: Release
-      uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      uses: softprops/action-gh-release@v3.0.3
       if: startsWith(github.ref, 'refs/tags/')
       with:
         files: |
@@ -117,7 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-    - uses: actions/checkout@71cf2267d89c5cb81562390fa70a37fa40b1305e # v6-beta
+    - uses: actions/checkout@v6-beta
       with:
         fetch-depth: 1
     - run: cmake .
@@ -127,7 +127,7 @@ jobs:
     runs-on: macOS-latest
     timeout-minutes: 10
     steps:
-    - uses: actions/checkout@71cf2267d89c5cb81562390fa70a37fa40b1305e # v6-beta
+    - uses: actions/checkout@v6-beta
       with:
         fetch-depth: 1
     - run: cmake .
@@ -137,7 +137,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-    - uses: actions/checkout@71cf2267d89c5cb81562390fa70a37fa40b1305e # v6-beta
+    - uses: actions/checkout@v6-beta
       with:
         fetch-depth: 1
     #- uses: microsoft/setup-msbuild@v1.1
@@ -151,7 +151,7 @@ jobs:
     #- run: msbuild libu8ident.sln
     #- run: Debug\u8idtest
     - name: Release
-      uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      uses: softprops/action-gh-release@v3.0.3
       if: startsWith(github.ref, 'refs/tags/')
       with:
         files: |
