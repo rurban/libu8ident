@@ -320,6 +320,10 @@ static int _decomp_canonical_s(char *dest, size_t dmax, uint32_t cp) {
                    (l == 3 && i < 227) || (l == 4 && i < 36) || 0);
             assert(dmax > 4);
 #  endif
+      if (unlikely(dmax < (size_t)len + 1)) { /* with the \0 */
+        *dest = 0;
+        return ERR_NOSPACE;
+      }
       memcpy(dest, &tbl[i * len], len); /* 33% perf */
       dest[len] = '\0';
       return len;
@@ -372,7 +376,7 @@ static int _decomp_compat_s(char *dest, size_t dmax, uint32_t cp) {
 #  if 0 && defined(DEBUG)
             printf("U+%04X vi=0x%x (>>12, &&fff) => TBL(%d)|%d\n", cp, vi, l, i);
 #  endif
-      if (unlikely(dmax < (size_t)l)) {
+      if (unlikely(dmax < (size_t)l + 1)) { /* with the \0 */
         *dest = 0;
         return ERR_NOSPACE;
       }
@@ -392,19 +396,23 @@ static int _decomp_hangul_s(char *dest, size_t dmax, uint32_t cp) {
   uint32_t vindex = (sindex % Hangul_NCount) / Hangul_TCount;
   uint32_t tindex = sindex % Hangul_TCount;
   size_t dlen;
+  char *p = dest;
 
-  if (unlikely(dmax < 4)) {
+  // up to 3 jamos of 3 bytes each, plus the \0
+  if (unlikely(dmax < 10)) {
     return ERR_NOSPACE;
   }
 
-  // encode to UTF-8
-  enc_utf8(dest, &dlen, lindex + Hangul_LBase);
-  enc_utf8(&dest[1], &dlen, vindex + Hangul_VBase);
+  // encode to UTF-8, returning the length in bytes
+  enc_utf8(p, &dlen, lindex + Hangul_LBase);
+  p += dlen;
+  enc_utf8(p, &dlen, vindex + Hangul_VBase);
+  p += dlen;
   if (tindex) {
-    enc_utf8(&dest[2], &dlen, tindex + Hangul_TBase);
-    return 3;
+    enc_utf8(p, &dlen, tindex + Hangul_TBase);
+    p += dlen;
   }
-  return 2;
+  return (int)(p - dest);
 }
 
 /* codepoint canonical or compatible decomposition.
@@ -846,17 +854,18 @@ static int u8id_compose_s(char *restrict dest, long dmax,
       return ERR_NOSPACE;
     }
 
-    if (cc_pos == 1) {
-      enc_utf8(dest, &dlen, *seq_ptr);
+    /* the pending uncomposed code points after the starter */
+    for (size_t i = 0; i < cc_pos; i++) {
+      if (unlikely((long)cp_len(seq_ptr[i]) >= dmax)) { /* with the \0 */
+        if (seq_ext)
+          free(seq_ext);
+        return ERR_NOSPACE;
+      }
+      enc_utf8(dest, &dlen, seq_ptr[i]);
       dest += dlen;
       dmax -= dlen;
-      cc_pos = 0;
-    } else if (cc_pos > 1) {
-      memcpy(dest, seq_ptr, cc_pos);
-      dest += cc_pos;
-      dmax -= cc_pos;
-      cc_pos = 0;
     }
+    cc_pos = 0;
 
     cpS = cp;
   }

@@ -305,6 +305,44 @@ static void testnorm(const char *name, const struct norms_t *testids) {
     }
     free(norm);
   }
+  // every code point, alone and before two non-composing marks: no crash,
+  // no overflow (check-asan), and the result is stable
+  for (uint32_t cp = 0x80; cp < 0x30000; cp++) {
+    char buf[16];
+    int l = 0;
+    if (cp >= 0xD800 && cp <= 0xDFFF)
+      continue;
+    if (cp < 0x800) {
+      buf[l++] = (char)(0xC0 | (cp >> 6));
+    } else if (cp < 0x10000) {
+      buf[l++] = (char)(0xE0 | (cp >> 12));
+      buf[l++] = (char)(0x80 | ((cp >> 6) & 0x3F));
+    } else {
+      buf[l++] = (char)(0xF0 | (cp >> 18));
+      buf[l++] = (char)(0x80 | ((cp >> 12) & 0x3F));
+      buf[l++] = (char)(0x80 | ((cp >> 6) & 0x3F));
+    }
+    buf[l++] = (char)(0x80 | (cp & 0x3F));
+    for (int marks = 0; marks < 2; marks++) {
+      char *norm, *norm2;
+      if (marks) {
+        memcpy(&buf[l], "\xcc\x87\xcc\xa3" "b", 6); // U+0307 U+0323 b
+        l += 5;
+      }
+      buf[l] = '\0';
+      norm = u8ident_normalize(buf, l);
+      assert(norm);
+      norm2 = u8ident_normalize(norm, strlen(norm));
+      assert(norm2);
+      if (strcmp(name, "FCD") && strcmp(name, "FCC")) {
+        if (strcmp(norm, norm2) != 0)
+          printf("%s U+%04X: [%s] not stable\n", name, cp, xstr(norm));
+        assert(strcmp(norm, norm2) == 0);
+      }
+      free(norm);
+      free(norm2);
+    }
+  }
 }
 #endif
 
@@ -374,6 +412,13 @@ void test_norm_nfkc(void) {
     // Greek Small Letter Alpha with Dasia and Perispomeni and Ypogegrammeni
     {"\xce\xb1" "\xcc\x94" "\xcd\x85" "\xcd\x82", "\xe1\xbe\x87", -19}, // ᾇ => U+1f87 with reorder
     {"\xc7\x85\xc5\x80", "\x44\xc5\xbe\x6c\xc2\xb7", 1}, // ǅŀ
+    {"\xea\xb0\x80", "\xea\xb0\x80", 0}, // Hangul U+AC00 stays
+    {"\xe1\x84\x80\xe1\x85\xa1", "\xea\xb0\x80", -1}, // jamos => U+AC00
+    {"\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", "\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", 0}, // U+AC01 U+10FFFF
+    {"q\xcc\x81" "b", "q\xcc\x81" "b", 0}, // pending non-composing mark
+    {"q\xcc\x87\xcc\xa3" "b", "q\xcc\xa3\xcc\x87" "b", -1}, // two pending marks, reordered
+    {"\xef\xbc\x81", "!", 1}, // U+FF01 => first entry of the 1-byte table
+    {"\xe0\xa5\x98\xef\xbd\x97", "\xe0\xa4\x95\xe0\xa4\xbc" "w", 1}, // U+0958 U+FF57, excluded from composition
     {NULL, NULL, 0},
       // clang-format on
   };
@@ -403,6 +448,13 @@ void test_norm_nfc(void) {
     {"Caf" "\xc3\xa9", "Caf" "\xc3\xa9", 0},   // U+E9  => U+E9
     {"\xce\xb1" "\xcc\x94" "\xcd\x85" "\xcd\x82", "\xe1\xbe\x87", -19}, // => U+1f87 with reorder
     {"\x44\x7a\xcc\x8c\x6c\xc2\xb7", "\x44\xc5\xbe\x6c\xc2\xb7", -75}, // ǅŀ
+    {"\xea\xb0\x80", "\xea\xb0\x80", 0}, // Hangul U+AC00 stays
+    {"\xe1\x84\x80\xe1\x85\xa1", "\xea\xb0\x80", -1}, // jamos => U+AC00
+    {"\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", "\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", 0}, // U+AC01 U+10FFFF
+    {"q\xcc\x81" "b", "q\xcc\x81" "b", 0}, // pending non-composing mark
+    {"q\xcc\x87\xcc\xa3" "b", "q\xcc\xa3\xcc\x87" "b", -1}, // two pending marks, reordered
+    {"\xcd\xbe", ";", 1}, // U+037E => first entry of the 1-byte table
+    {"\xe0\xa5\x98\xef\xbd\x97", "\xe0\xa4\x95\xe0\xa4\xbc\xef\xbd\x97", 1}, // U+0958 excluded from composition
     {NULL, NULL, 0},
       // clang-format on
   };
@@ -432,6 +484,10 @@ void test_norm_fcc(void) {
     {"Caf" "\xc3\xa9",  "Caf" "\xc3\xa9", 0},  // U+E9  => U+E9
     {"\xce\xb1\xcc\x94\xcd\x82\xcd\x85", "\xe1\xbe\x87", -19},   // U+1f87
     {"\xc7\x85\xc5\x80", "\xc7\x85\xc5\x80", 0}, // ǅŀ
+    {"\xea\xb0\x80", "\xea\xb0\x80", 0}, // Hangul U+AC00 stays
+    {"\xe1\x84\x80\xe1\x85\xa1", "\xea\xb0\x80", -1}, // jamos => U+AC00
+    {"\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", "\xea\xb0\x81\xf4\x8f\xbf\xbf" "aa", 0}, // U+AC01 U+10FFFF
+    {"q\xcc\x81" "b", "q\xcc\x81" "b", 0}, // pending non-composing mark
     {NULL, NULL, 0},
       // clang-format on
   };
@@ -453,6 +509,10 @@ void test_norm_nfkd(void) {
     {"\xe1\xbe\x87", "\xce\xb1\xcc\x94\xcd\x82\xcd\x85", 19}, // U+1f87 => exc: α U+03B1 U+0314 U+0342 U+0345
     {"\xc7\x85\xc5\x80", "\x44\x7a\xcc\x8c\x6c\xc2\xb7", 1}, // ǅŀ
     {"\x44\xc5\xbe\x6c\xc2\xb7", "\x44\x7a\xcc\x8c\x6c\xc2\xb7", 1}, // ǅŀ
+    {"\xea\xb0\x80", "\xe1\x84\x80\xe1\x85\xa1", 1}, // Hangul U+AC00 => 2 jamos
+    {"\xea\xb0\x81", "\xe1\x84\x80\xe1\x85\xa1\xe1\x86\xa8", 1}, // U+AC01 => 3 jamos
+    {"\xef\xbc\x81", "!", 1}, // U+FF01 => first entry of the 1-byte table
+    {"\xe0\xa5\x98\xef\xbd\x97", "\xe0\xa4\x95\xe0\xa4\xbc" "w", 1}, // U+0958 U+FF57
     {NULL, NULL, 0},
       // clang-format on
   };
@@ -482,6 +542,9 @@ void test_norm_nfd(void) {
     {"\xe1\xbe\x87", "\xce\xb1\xcc\x94\xcd\x82\xcd\x85", 19},   // U+1f87 => exc: α U+03B1 U+0314 U+0342 U+0345
     {"\xc7\x85\xc5\x80", "\xc7\x85\xc5\x80", 0}, // ǅŀ
     {"\x44\xc5\xbe\x6c\xc2\xb7", "\x44\x7a\xcc\x8c\x6c\xc2\xb7", 1}, // ǅŀ
+    {"\xea\xb0\x80", "\xe1\x84\x80\xe1\x85\xa1", 1}, // Hangul U+AC00 => 2 jamos
+    {"\xea\xb0\x81", "\xe1\x84\x80\xe1\x85\xa1\xe1\x86\xa8", 1}, // U+AC01 => 3 jamos
+    {"\xcd\xbe", ";", 1}, // U+037E => first entry of the 1-byte table
     {NULL, NULL, 0},
       // clang-format on
   };
@@ -511,6 +574,8 @@ void test_norm_fcd(void) {
     {"\xe1\xbe\x87", "\xe1\xbe\x87", 0},       // U+1f87
     {"\xce\xb1\xcc\x94\xcd\x82\xcd\x85", "\xce\xb1\xcc\x94\xcd\x82\xcd\x85", 0},   // U+1f87
     {"\xc7\x85\xc5\x80", "\xc7\x85\xc5\x80", 0}, // ǅŀ
+    {"\xea\xb0\x80", "\xe1\x84\x80\xe1\x85\xa1", 1}, // Hangul U+AC00 => 2 jamos
+    {"\xea\xb0\x81", "\xe1\x84\x80\xe1\x85\xa1\xe1\x86\xa8", 1}, // U+AC01 => 3 jamos
     {NULL, NULL, 0},
       // clang-format on
   };

@@ -554,6 +554,9 @@ EOF
             $null = '0';
             for my $n (sort keys %ival) { # 1-4 for canon, 1-6 for compat
                 my @v = sort keys %{$ival{$n}};
+                # TBL(1)|0 is 0, which means no decomposition: keep index 0
+                # of the first table unused, with a copy of its first value.
+                unshift @v, $v[0] if $n == 1 and @v;
                 $ival[$n] = [ @v ]; # the values
                 $l[$n] = scalar @v;
             }
