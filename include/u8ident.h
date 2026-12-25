@@ -201,9 +201,8 @@ U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz);
                   u8ident_normalize() in that case.
 
    Not available (not declared as usable) in the TR39 amalgam
-   (libu8ident_c): there, u8ident_normalize() is already a
-   zero-allocation no-op memcpy, since all TR39 codepoints are
-   NFC-stable, so a static-buffer variant adds nothing.
+   (libu8ident_c), nor with U8ID_TR31=TR39: there u8ident_normalize()
+   normalizes only the TR39 identifier characters.
 */
 #if !defined U8ID_TR31 || U8ID_TR31 != 3
 U8ID_EXTERN const char *u8ident_normalize_static(const char *src, int srcsz);

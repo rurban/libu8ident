@@ -34,14 +34,20 @@ bool u8ident_is_MEDIAL(const uint32_t cp);
 bool u8ident_is_tr39_MEDIAL(const uint32_t cp);
 /* search for the TR39 XID entry, in the start or cont lists */
 const struct sc_tr39 *u8ident_get_tr39(const uint32_t cp);
-// the Canonical_Combining_Class of a mark in tr39_cont_list
+// the Canonical_Combining_Class of a mark in the TR39 lists
 uint8_t u8ident_tr39_ccc(const uint32_t cp);
+#  if U8ID_TR31 == 3
+// is the TR39 identifier not in NFC? Then normalize it with u8ident_normalize
+bool u8ident_tr39_need_normalize(const char *buf, const int bufsz);
+#  endif
 #endif
 // member or bidi formatting characters for reordering attacks.
 // Only valid with RTL scripts, such as Hebrew and Arabic.
 bool u8ident_is_bidi(const uint32_t cp);
 // Extra maintained Greek letters confusable with Latin (always enabled in TR39)
 bool u8ident_is_greek_latin_confus(const uint32_t cp);
+bool u8ident_is_greek_distinct(const uint32_t cp);
+bool u8ident_is_latin_greek_confus(const uint32_t cp);
 // bitmask of u8id_idtypes
 uint16_t u8ident_get_idtypes(const uint32_t cp);
 const char *u8ident_script_name(const int scr);

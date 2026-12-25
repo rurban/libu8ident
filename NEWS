@@ -24,12 +24,33 @@ Combining marks with their own script need a base character of that
   return U8ID_ERR_SCRIPT with U8ID_TR31_ALLOWED. A leading mark with
   U8ID_TR31_ALLOWED is U8ID_ERR_COMBINE in all profiles. U+30FC must
   follow kana.
-libu8ident_c: accept the 718 non-composing combining marks, and check
-  their canonical order (U8ID_ERR_COMBINE). '_' is Common, not Latin.
+libu8ident_c, and --with-tr31=TR39: accept all the combining marks of
+  the TR39 characters, and normalize to NFC. Decomposed identifiers, as
+  "Cafe\u0301", or with marks not in canonical order, are valid now, with
+  U8ID_EOK_NORM and their NFC in outnorm. U8ID_EOK_NORM is new in
+  u8ident_c.h: check for errors with < 0, and use the outnorm.
+  The NFC only needs the 919 canonical compositions of the TR39
+  characters in unitr39.h, not the normalization tables of libu8ident.
+  With U8ID_TR31_TR39 libu8ident accepts these marks too.
+  '_' is Common, not Latin.
   A confusable Greek letter followed by Latin in a later identifier
   is U8ID_ERR_CONFUS.
+TR39_4: a Greek letter which looks like a Latin one is only confusable,
+  if its identifier has a Latin letter, or no letter of the Greek
+  alphabet without a Latin look-alike. With Latin in the context "ο" and
+  "xο" are still U8ID_ERR_CONFUS, "λόγος" is valid now, by its ς.
+  A Latin letter which looks like a Greek one is U8ID_ERR_CONFUS in an
+  identifier with Greek letters: "Δo" with the Latin o.
+  α is not a confusable anymore, it does not look like a.
 Ill-formed UTF-8 lead bytes and truncated characters return
   U8ID_ERR_ENCODING. A lead byte >= 0xF8 looped forever.
+  Also wrong continuation bytes, overlong forms, surrogates and
+  characters above U+10FFFF: "a\xC3(" was accepted as "aé".
+Marks which are not in canonical order are reordered in all
+  normalization forms, also if they do not compose, with U8ID_EOK_NORM.
+mkscripts.pl: fix 27 missing Script_Extensions in scripts.h, with a
+  long list of scripts, e.g. U+0300, U+0301, U+0308, U+0331, U+00B7.
+  Such a mark on a base of another script is U8ID_ERR_COMBINE.
 mktr39: fix a dropped code point at every script change, e.g. U+30FD,
   U+3006 and U+303C were missing in the TR39 list.
 cmake: set the cpack version from .version or git, the zip was always

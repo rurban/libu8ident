@@ -430,12 +430,11 @@ void test_norm_nfkc(void) {
 
   char *norm = NULL;
   int ret = u8ident_check((const uint8_t *)"Cafe\xcc\x81", &norm);
-  if (u8ident_tr31() != U8ID_TR31_TR39 &&
-      u8ident_tr31() != U8ID_TR31_C23) { // which demand NFC already
+  if (u8ident_tr31() != U8ID_TR31_C23) { // which demands NFC already
     CHECK_RET(ret, U8ID_EOK_NORM, 0);
     assert(strEQc(norm, "Caf\xc3\xa9"));
-    free(norm);
   }
+  free(norm);
 }
 #endif
 #if !defined U8ID_NORM || U8ID_NORM == NFC
@@ -465,7 +464,7 @@ void test_norm_nfc(void) {
 #endif
 
   // which demands NFC already, so fails on XID earlier
-  if (u8ident_tr31() != U8ID_TR31_TR39 && u8ident_tr31() != U8ID_TR31_C23) {
+  if (u8ident_tr31() != U8ID_TR31_C23) {
     char *norm = NULL;
     int ret = u8ident_check((const uint8_t *)"Cafe\xcc\x81", &norm);
     CHECK_RET(ret, U8ID_EOK_NORM, 0);
@@ -664,22 +663,14 @@ void test_mixed_scripts(int xid_check) {
   CHECK_RET(ret, U8ID_EOK_NORM, 0); // U+386
 #endif
 
+  // decomposed, in all TR31 sets
   ret = u8ident_check((const uint8_t *)"Cafe\xcc\x81", NULL);
-  if (xid == U8ID_TR31_TR39 && !is_profile_6())
-    CHECK_RET(ret, U8ID_ERR_XID, 0);
-  // C23 cannot check XID alone with NFC_M, but fails NORM later.
-  else if (xid == U8ID_TR31_C23 && !is_profile_6())
-    CHECK_RET(ret, U8ID_EOK_NORM, 0);
-  else {
-#if U8ID_TR31 == 3
-    CHECK_RET(ret, U8ID_EOK, 0); // TR39 has no NFC engine
-#elif !defined U8ID_NORM || U8ID_NORM == NFKC || U8ID_NORM == NFC ||           \
+#if !defined U8ID_NORM || U8ID_NORM == NFKC || U8ID_NORM == NFC ||             \
     U8ID_NORM == FCC
-    CHECK_RET(ret, U8ID_EOK_NORM, 0); // U+301
+  CHECK_RET(ret, U8ID_EOK_NORM, 0); // U+301
 #else
-    CHECK_RET(ret, U8ID_EOK, 0); // U+301
+  CHECK_RET(ret, U8ID_EOK, 0); // U+301
 #endif
-  }
 
   ret = u8ident_check((const uint8_t *)"\xc3\xb7", NULL);
 #ifdef DISABLE_CHECK_XID
@@ -969,21 +960,82 @@ static int check_fresh(const char *s) {
 }
 #endif
 
+#if U8ID_TR31 == 3
+// a valid identifier, which is not in NFC
+static void check_tr39_nfc(const char *s, const char *nfc) {
+  const u8id_ctx_t c = u8ident_new_ctx();
+  char *norm = NULL;
+  const int ret = u8ident_check((const uint8_t *)s, &norm);
+  if (ret != U8ID_EOK_NORM || !norm || !strEQ(norm, nfc))
+    printf("FAIL %s: %d %s, expected %s\n", s, ret, norm ? norm : "", nfc);
+  assert(ret == U8ID_EOK_NORM && norm && strEQ(norm, nfc));
+  free(norm);
+  assert(u8ident_free_ctx(c) == 0);
+}
+#endif
+
 // The result does not depend on the order of the scripts, on rejected
 // identifiers, nor on the normalization of the identifier.
 void test_order(void) {
   u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, 0);
 #if U8ID_TR31 == 3
-  // TR39 does not normalize. It has the marks, which are never composed,
+  // TR39 normalizes to NFC with its own lists, without u8idnorm.c
+  assert(check_fresh("Caf\u00e9") == U8ID_EOK);
+  check_tr39_nfc("Cafe\u0301", "Caf\u00e9");
+  check_tr39_nfc("e\u0301" "e\u0301" "e\u0301" "e\u0301" "e\u0301",
+                 "\u00e9\u00e9\u00e9\u00e9\u00e9");
+  // é U+323 is not composed: decomposed to ẹ U+301
+  check_tr39_nfc("\u00e9\u0323", "\u1eb9\u0301");
+  // the marks in any order: U+323 (ccc 220) is before U+302 (ccc 230)
+  check_tr39_nfc("a\u0323\u0302", "\u1ead");
+  check_tr39_nfc("a\u0302\u0323", "\u1ead");
+  check_tr39_nfc("\u00e2\u0323", "\u1ead");
+  check_tr39_nfc("\u03b9\u0308\u0301", "\u0390"); // Greek ΐ
+  check_tr39_nfc("\u0627\u0654", "\u0623");       // Arabic أ
+  check_tr39_nfc("\u0995\u09c7\u09be", "\u0995\u09cb"); // Bengali কো
+  // Devanagari: not composed to U+958, a Composition Exclusion
+  assert(check_fresh("\u0915\u093c") == U8ID_EOK);
+  // a mark which is not composed with its base is valid as it is
+  {
+    const u8id_ctx_t c = u8ident_new_ctx();
+    char *norm = NULL;
+    assert(u8ident_check((const uint8_t *)"q\u0301", &norm) == U8ID_EOK);
+    assert(norm && strEQc(norm, "q\u0301"));
+    free(norm);
+    assert(u8ident_free_ctx(c) == 0);
+  }
+#  if !defined U8ID_PROFILE || U8ID_PROFILE < 5 || U8ID_PROFILE == TR39_4
+  // é U+307 U+301 has an acute on a base with one
+  assert(check_fresh("e\u0301\u0307\u0301") == U8ID_ERR_COMBINE);
+  assert(check_fresh("\u00e9\u0307\u0301") == U8ID_ERR_COMBINE);
+#  endif
+  // The characters must be TR39 before and after the normalization:
+  // U+212B ANGSTROM SIGN is not, nor U+3099, nor U+1E8F for y U+307.
+  assert(check_fresh("\u212b") == U8ID_ERR_XID);
+  assert(check_fresh("\u304b\u3099") == U8ID_ERR_XID);
+  assert(check_fresh("y\u0307") == U8ID_ERR_XID);
+  assert(check_fresh("\u0301" "e") == U8ID_ERR_XID); // no base
+  // The marks, which are never composed,
   assert(check_fresh("\u0e01\u0e48") == U8ID_EOK); // Thai with MAI EK
   assert(check_fresh("\u0915\u093f\u0902") == U8ID_EOK); // Devanagari
-  assert(check_fresh("e\u0301") == U8ID_ERR_XID);        // would be é
-  // only in their canonical order: U+E38 (ccc 103), U+E48 (ccc 107)
+  // are sorted too: U+E38 (ccc 103), U+E48 (ccc 107)
   assert(check_fresh("\u0e01\u0e38\u0e48") == U8ID_EOK);
-  assert(check_fresh("\u0e01\u0e48\u0e38") == U8ID_ERR_COMBINE);
+  check_tr39_nfc("\u0e01\u0e48\u0e38", "\u0e01\u0e38\u0e48");
   assert(check_fresh("a\u064e") == U8ID_ERR_COMBINE); // not on a Latin base
   assert(check_fresh("\ud55c") == U8ID_EOK);          // Hangul syllable
   assert(check_fresh("_\u0436\u04349") == U8ID_EOK);  // _ is not Latin
+  // U+331 has no Hangul in its Script_Extensions
+  assert(check_fresh("a\u0331") == U8ID_EOK);
+  assert(check_fresh("\ud55c\u0331") == U8ID_ERR_COMBINE);
+  // Only well-formed UTF-8: no missing or lone continuation byte,
+  assert(check_fresh("a\xc3(") == U8ID_ERR_ENCODING);
+  assert(check_fresh("B\xcc" "A") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\x80") == U8ID_ERR_ENCODING);
+  // no overlong form, surrogate, nor above U+10FFFF
+  assert(check_fresh("\xc1\x81") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\xe0\x81\x81") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\xed\xa0\x80") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\xf4\x90\x80\x80") == U8ID_ERR_ENCODING);
 #  ifdef U8ID_AMALGAM
   // A Greek letter confusable with Latin, and then Latin
   assert(check_fresh("a\u03bf") == U8ID_ERR_CONFUS);
@@ -999,6 +1051,30 @@ void test_order(void) {
       (profile != 4 && profile != TR39_4)) {
     u8ident_free();
     return;
+  }
+  // Only well-formed UTF-8: no missing or lone continuation byte,
+  assert(check_fresh("a\xc3(") == U8ID_ERR_ENCODING);
+  assert(check_fresh("B\xcc" "A") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\x80") == U8ID_ERR_ENCODING);
+  // no overlong form, surrogate, nor above U+10FFFF
+  assert(check_fresh("\xc1\x81") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\xe0\x81\x81") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\xed\xa0\x80") == U8ID_ERR_ENCODING);
+  assert(check_fresh("a\xf4\x90\x80\x80") == U8ID_ERR_ENCODING);
+  // U+331 has no Hangul in its Script_Extensions
+  assert(check_fresh("a\u0331") == U8ID_EOK);
+  assert(check_fresh("\ud55c\u0331") == U8ID_ERR_COMBINE);
+  {
+    // Marks which are never composed are sorted too: U+E38 (ccc 103)
+    // before U+E48 (ccc 107)
+    const u8id_ctx_t c = u8ident_new_ctx();
+    char *norm = NULL;
+    int r = u8ident_check((const uint8_t *)"\u0e01\u0e48\u0e38", &norm);
+    CHECK_RET(r, U8ID_EOK_NORM, 0);
+    assert(norm && strEQc(norm, "\u0e01\u0e38\u0e48"));
+    free(norm);
+    assert(u8ident_free_ctx(c) == 0);
+    assert(check_fresh("\u0e01\u0e38\u0e48") == U8ID_EOK);
   }
   // Only the scripts of valid identifiers are remembered. The scripts of a
   // rejected one are still reported, until the next check.
@@ -1364,21 +1440,32 @@ void test_tr39(void) {
     assert(r->ccc && r->from <= r->to);
     assert(!i || tr39_ccc_list[i - 1].to < r->from);
     for (uint32_t cp = r->from; cp <= r->to; cp++) {
+      // some are only in a canonical decomposition, as U+345
       const struct sc_tr39 *t = u8ident_get_tr39(cp);
-      assert(t && (t->gc == GC_Mn || t->gc == GC_Mc || t->gc == GC_Me));
+      assert(!t || t->gc == GC_Mn || t->gc == GC_Mc || t->gc == GC_Me);
     }
   }
+#if U8ID_TR31 == 3
+  // the canonical compositions are sorted by b, a. And by c in tr39_nfd_list
+  for (size_t i = 1; i < ARRAY_SIZE(tr39_nfc_list); i++) {
+    const struct nfc_tr39 *p = &tr39_nfc_list[i - 1], *q = &tr39_nfc_list[i];
+    assert(p->b < q->b || (p->b == q->b && p->a < q->a));
+    assert(tr39_nfd_list[i] < ARRAY_SIZE(tr39_nfc_list));
+    assert(tr39_nfc_list[tr39_nfd_list[i - 1]].c <
+           tr39_nfc_list[tr39_nfd_list[i]].c);
+  }
+#endif
 }
 
 /* Verify that every codepoint in the TR39 lists is NFC-stable.
    This is the key invariant that allows stripping the NFC normalization
-   engine from the TR39 build (commit 002b4a4).  If any TR39 codepoint
-   is not NFC-stable, the TR39 memcpy stub for u8ident_normalize is wrong
-   and mixed-script / confusable checks that depend on normalized forms
-   would silently break.
+   engine from the TR39 build (commit 002b4a4).  The TR39 build only
+   composes these characters, with tr39_nfc_list: a TR39 codepoint which
+   is replaced by NFC would stay as it is, and mixed-script / confusable
+   checks that depend on normalized forms would silently break.
 
    This test must run in the full (non-TR39) build where the real NFC
-   engine is linked.  The TR39 build only has the memcpy stub. */
+   engine is linked. */
 #if U8ID_TR31 != 3 /* != TR39 */
 static void check_tr39_list_nfc(const char *name,
                                 const struct sc_tr39 *list, size_t len) {
@@ -1445,6 +1532,51 @@ void test_greek(void) {
     // an already-established script (see u8ident.c: "not is new, but
     // still a possible greek confusable").
 #if defined(HAVE_CONFUS) || defined(U8ID_AMALGAM)
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    // A Greek letter which looks like a Latin one is only confusable, if
+    // its identifier has a Latin letter, or no Greek letter without a
+    // Latin look-alike.
+    ret = u8ident_check((const uint8_t *)"ο", NULL); // a lone omicron
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    ret = u8ident_check((const uint8_t *)"λο", NULL); // as U+A7DB and o
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    ret = u8ident_check((const uint8_t *)"λογος", NULL); // ς is distinct
+    CHECK_RET(ret, U8ID_EOK, 0);
+    ret = u8ident_check((const uint8_t *)"οΔ", NULL);
+    CHECK_RET(ret, U8ID_EOK, 0);
+    ret = u8ident_check((const uint8_t *)"οΔx", NULL); // with a Latin letter
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    ret = u8ident_check((const uint8_t *)"xοΔ", NULL);
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    ret = u8ident_check((const uint8_t *)"όο", NULL); // ό looks like ó
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    // and a Latin letter which looks like a Greek one, with Greek
+    ret = u8ident_check((const uint8_t *)"Δo", NULL); // Latin o
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    ret = u8ident_check((const uint8_t *)"oΔ", NULL);
+    CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
+    ret = u8ident_check((const uint8_t *)"Δο", NULL); // omicron
+    CHECK_RET(ret, U8ID_EOK, 0);
+    ret = u8ident_check((const uint8_t *)"Δt", NULL);
+    CHECK_RET(ret, U8ID_EOK, 0);
+    // CONFUS_BUG: α does not look like a
+    ret = u8ident_check((const uint8_t *)"α", NULL);
+    CHECK_RET(ret, U8ID_EOK, 0);
+    ret = u8ident_check((const uint8_t *)"aΔ", NULL);
+    CHECK_RET(ret, U8ID_EOK, 0);
+    u8ident_free();
+
+    // Greek first: only a counted confusable forbids a later Latin
+    u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, U8ID_TR31_ID);
+    ret = u8ident_check((const uint8_t *)"λογος", NULL);
+    CHECK_RET(ret, U8ID_EOK, 0);
+    ret = u8ident_check((const uint8_t *)"a", NULL);
+    CHECK_RET(ret, U8ID_EOK, 0);
+    u8ident_free();
+    u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NORM_DEFAULT, U8ID_TR31_ID);
+    ret = u8ident_check((const uint8_t *)"ο", NULL);
+    CHECK_RET(ret, U8ID_EOK, 0);
+    ret = u8ident_check((const uint8_t *)"a", NULL);
     CHECK_RET(ret, U8ID_ERR_CONFUS, 0);
 #else
     CHECK_RET(ret, U8ID_EOK, 0);

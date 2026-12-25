@@ -57,7 +57,7 @@ for ($idtype, $idstat, $confus) {
 my (@ucd_version, $from, $to, $sc, $oldto, $oldsc,
     @SC, @SCR, @SCRF, @SCXR, %SC, %scripts, %GC, $id);
 my ($started, @IDTYPES, @ALLOWED, @IDSTART, @IDCONT, @XIDSTART, @XIDCONT,
-    @TR39START, @TR39CONT, %GCONFUS, @GCONFUS);
+    @TR39START, @TR39CONT, %GCONFUS, @GCONFUS, %LCONFUS, @LCONFUS);
 
 open my $CONFUS, "<", $confus or die "$confus $!";
 while (<$CONFUS>) {
@@ -69,15 +69,20 @@ while (<$CONFUS>) {
       if ($comment =~ / → GREEK /) {
         # switched Latin -> Greek
         # e.g. A7B7 ;	03C9 ;	MA	# ( ꞷ → ω ) LATIN SMALL LETTER OMEGA → GREEK SMALL LETTER OMEGA
-        if (/^[0-9A-F]{4,5}\s+;\s+([0-9A-F]{4,5})\s+;/) {
-          $from = $1;
+        if (/^([0-9A-F]{4,5})\s+;\s+([0-9A-F]{4,5})\s+;/) {
+          $from = $2;
           $GCONFUS{hex($from)} = $comment;
+          push @{$LCONFUS{hex($1)}}, [ hex($from), $comment ];
         } else {
           warn $_;
         }
-      } elsif ($from !~ /^(037A|0381|0398|03B5|03B7|03B8|03B9|03BD|03C3|03D1|03F1|03F4)$/) {
-        # 12 allowed exceptions (which are not really that confusable)
+      } elsif ($from !~ /^(037A|0381|0398|03B1|03B5|03B7|03B8|03B9|03BD|03C3|03D1|03F1|03F4)$/) {
+        # 13 allowed exceptions (which are not really that confusable).
+        # CONFUS_BUG: 03B1 α does not look like a.
         $GCONFUS{hex($from)} = $comment;
+        # the Latin letter it looks like, if a single one
+        push @{$LCONFUS{hex($1)}}, [ hex($from), $comment ]
+          if /^[0-9A-F]{4,5}\s+;\s+([0-9A-F]{4,5})\s+;/;
       }
     }
     else {
@@ -352,11 +357,11 @@ while (<$SCX>) {
   if (/^# Script_Extensions=/) { $started++; }
   if (/^# \@/) { $started++; }
   next unless $started;
-  if (/^([0-9A-F]{4,5})\.\.([0-9A-F]{4,5})\s+; ([\w ]+) # (\w.) /) {
+  if (/^([0-9A-F]{4,5})\.\.([0-9A-F]{4,5})\s+; ([\w ]+) # ?(\w.) /) {
     ($from, $to, $scl, $gc) = (hex($1), hex($2), $3, $4);
     $GC{$gc}++;
   }
-  elsif (/^([0-9A-F]{4,5})\s+; ([\w ]+) # (\w.) /) {
+  elsif (/^([0-9A-F]{4,5})\s+; ([\w ]+) # ?(\w.) /) {
     ($from, $to, $scl, $gc) = (hex($1), hex($1), $2, $3);
     $GC{$gc}++;
     if ($from == 0x0345) { # UCD bug
@@ -425,6 +430,13 @@ for my $k (sort keys %GCONFUS) {
   push @GCONFUS, [ $k, $GCONFUS{$k}];
 }
 @GCONFUS = sort { $a->[0] <=> $b->[0] } @GCONFUS;
+# only the Latin letters which look like an allowed Greek letter, not as
+# 𝈪 GREEK INSTRUMENTAL NOTATION SYMBOL-49 → L
+for my $k (sort keys %LCONFUS) {
+  my ($g) = grep { is_allowed($_->[0]) } @{$LCONFUS{$k}};
+  push @LCONFUS, [ $k, $g->[1] ] if $g and is_allowed($k);
+}
+@LCONFUS = sort { $a->[0] <=> $b->[0] } @LCONFUS;
 
 # splice l2 into l1
 sub merge {
@@ -1324,6 +1336,19 @@ extern const uint32_t greek_confus_list[%u];
 U8ID_LOCAL const uint32_t greek_confus_list[] = {
 EOF
 for my $r (@GCONFUS) {
+  printf $H "    0x%04X, // %s\n", $r->[0], $r->[1];
+};
+printf $H <<'EOF', scalar(@LCONFUS);
+};
+#endif
+
+// The Latin letters of these Greek-Latin confusables.
+#ifdef EXTERN_SCRIPTS
+extern const uint32_t latin_greek_confus_list[%u];
+#else
+U8ID_LOCAL const uint32_t latin_greek_confus_list[] = {
+EOF
+for my $r (@LCONFUS) {
   printf $H "    0x%04X, // %s\n", $r->[0], $r->[1];
 };
 printf $H <<'EOF';

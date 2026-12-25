@@ -287,6 +287,7 @@ add_custom_target(
   COMMAND wget -N https://www.unicode.org/Public/UNIDATA/Scripts.txt
   COMMAND wget -N https://www.unicode.org/Public/UNIDATA/ScriptExtensions.txt
   COMMAND wget -N https://www.unicode.org/Public/UNIDATA/PropertyValueAliases.txt
+  COMMAND wget -N https://www.unicode.org/Public/UNIDATA/UnicodeData.txt
   COMMAND wget -N https://www.unicode.org/Public/UNIDATA/DerivedCoreProperties.txt
   COMMAND wget -N https://www.unicode.org/Public/UNIDATA/DerivedNormalizationProps.txt
   COMMAND wget -N https://www.unicode.org/Public/security/latest/IdentifierType.txt

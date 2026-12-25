@@ -38,8 +38,12 @@ Confusable detection (Greek\-Latin homoglyphs)\.
 .IP "\(bu" 4
 Combining\-mark sequence limits (max 4, NSM prohibitions, duplicate combining marks)\.
 .IP "\(bu" 4
+NFC normalization: canonically equivalent identifiers are the same identifier, and are checked in their NFC\.
+.IP "\(bu" 4
 MEDIAL and bidi control\.
 .IP "" 0
+.P
+If the identifier is not in NFC, as a decomposed \fB"Cafe\eu0301"\fR, \fBu8ident_check()\fR and \fBu8ident_check_buf()\fR set \fB*outnorm\fR to its NFC \fB"Café"\fR, a fresh string which the caller must free\. \fB*outnorm\fR is not changed if the identifier needed no normalization, so initialize it with \fBNULL\fR\. \fBoutnorm\fR may be \fBNULL\fR\.
 .P
 The library consists of a single source file and public header\. No private headers or external dependencies are needed\.
 .SH "OPTIONS"
@@ -48,6 +52,8 @@ The library consists of a single source file and public header\. No private head
 \fBu8ident_check()\fR and \fBu8ident_check_buf()\fR return:
 .IP "\(bu" 4
 \fBU8ID_EOK\fR (0) \-\- Valid identifier\.
+.IP "\(bu" 4
+\fBU8ID_EOK_NORM\fR (1) \-\- Valid identifier, but not in NFC: use \fB*outnorm\fR\.
 .IP "\(bu" 4
 \fBU8ID_ERR_XID\fR (\-1) \-\- Not in XID (Identifier_Status / Identifier_Type)\.
 .IP "\(bu" 4
@@ -80,7 +86,7 @@ int main(void) {
 
     enum u8id_errors r =
         u8ident_check((const uint8_t *)"café", NULL);
-    if (r == U8ID_EOK)
+    if (r >= U8ID_EOK)
         printf("OK\en");
     else {
         u8id_ctx_t ctx = u8ident_new_ctx();

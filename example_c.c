@@ -33,9 +33,14 @@ static void check_line(const char *line) {
   memcpy(buf, line, len);
   buf[len] = '\0';
 
-  enum u8id_errors r = u8ident_check_buf(buf, (int)len, NULL);
-  if (r == U8ID_EOK) {
-    printf("OK    %s\n", buf);
+  char *norm = NULL;
+  enum u8id_errors r = u8ident_check_buf(buf, (int)len, &norm);
+  if (r >= U8ID_EOK) {
+    if (r == U8ID_EOK_NORM && norm)
+      printf("NORM  %s => %s\n", buf, norm); /* was not in NFC */
+    else
+      printf("OK    %s\n", buf);
+    free(norm);
     return;
   }
 

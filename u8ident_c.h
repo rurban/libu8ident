@@ -45,6 +45,7 @@ enum u8id_errors {
   U8ID_ERR_SCRIPT = -2,
   U8ID_ERR_XID = -1,
   U8ID_EOK = 0,
+  U8ID_EOK_NORM = 1, /* valid, but not in NFC: see outnorm */
 };
 
 struct ctx_t {
@@ -68,6 +69,12 @@ extern u8id_ctx_t u8ident_copy_ctx(void);
 extern int u8ident_add_script(uint8_t script);
 extern int u8ident_free_ctx(u8id_ctx_t ctx);
 extern void u8ident_free(void);
+/* Checks the identifier in its NFC. Errors are < 0.
+   If the identifier was not in NFC, as with a decomposed "e\u0301", the
+   result is U8ID_EOK_NORM, and *outnorm is its NFC, a fresh string to be
+   freed by the caller. Canonically equivalent identifiers are the same
+   identifier: use this one as the name. *outnorm is not changed if the
+   identifier needed no normalization, so initialize it with NULL. */
 extern enum u8id_errors u8ident_check_buf(const char *buf, const int len,
                                            char **outnorm);
 extern enum u8id_errors u8ident_check(const uint8_t *string, char **outnorm);

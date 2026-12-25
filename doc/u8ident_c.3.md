@@ -37,7 +37,15 @@ It validates UTF-8 identifiers against Unicode security guidelines:
   * Confusable detection (Greek-Latin homoglyphs).
   * Combining-mark sequence limits (max 4, NSM prohibitions, duplicate
     combining marks).
+  * NFC normalization: canonically equivalent identifiers are the same
+    identifier, and are checked in their NFC.
   * MEDIAL and bidi control.
+
+If the identifier is not in NFC, as a decomposed `"Cafe\u0301"`,
+`u8ident_check()` and `u8ident_check_buf()` set `*outnorm` to its NFC
+`"Café"`, a fresh string which the caller must free.  `*outnorm` is not
+changed if the identifier needed no normalization, so initialize it with
+`NULL`.  `outnorm` may be `NULL`.
 
 The library consists of a single source file and public header.  No
 private headers or external dependencies are needed.
@@ -54,6 +62,8 @@ and normalization are hardcoded to TR39_4 and NFC.  Pass
 
   * `U8ID_EOK` (0) --
     Valid identifier.
+  * `U8ID_EOK_NORM` (1) --
+    Valid identifier, but not in NFC: use `*outnorm`.
   * `U8ID_ERR_XID` (-1) --
     Not in XID (Identifier_Status / Identifier_Type).
   * `U8ID_ERR_SCRIPT` (-2) --
@@ -87,7 +97,7 @@ int main(void) {
 
     enum u8id_errors r =
         u8ident_check((const uint8_t *)"café", NULL);
-    if (r == U8ID_EOK)
+    if (r >= U8ID_EOK)
         printf("OK\n");
     else {
         u8id_ctx_t ctx = u8ident_new_ctx();

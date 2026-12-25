@@ -11,7 +11,8 @@
      Forbid confusables in Technical, such as ǃ U+1C3 "LATIN LETTER ALVEOLAR
    CLICK" ǀ U+1C0 "LATIN LETTER DENTAL CLICK" and ǁ U+1C1 "LATIN LETTER LATERAL
    CLICK"
-   * Demand NFC normalization. Reject all composable sequences as ill-formed.
+   * NFC normalization, only with the canonical compositions of the TR39
+     characters (tr39_nfc_list).
    * Reject illegal mark sequences (Lm, Mn, Mc) with mixed-scripts (SCX) as
      ill-formed.
 
@@ -197,6 +198,68 @@ static int read_scx(void) {
   }
   fprintf(stderr, "read_scx: loaded %d ranges\n", local_scx_count);
   fclose(fp);
+  return 0;
+}
+
+// The canonical compositions: NFC composes a and b to c.
+#define MAX_NFC 1100
+static struct nfc_pair {
+  uint32_t b;
+  uint32_t a;
+  uint32_t c;
+} nfc_list[MAX_NFC];
+static int nfc_count = 0;
+
+static int cmp_nfc(const void *p1, const void *p2) {
+  const struct nfc_pair *x = (const struct nfc_pair *)p1;
+  const struct nfc_pair *y = (const struct nfc_pair *)p2;
+  if (x->b != y->b)
+    return x->b < y->b ? -1 : 1;
+  return x->a < y->a ? -1 : x->a > y->a;
+}
+
+// indices into nfc_list by c
+static int cmp_nfd(const void *p1, const void *p2) {
+  const uint32_t x = nfc_list[*(const uint16_t *)p1].c;
+  const uint32_t y = nfc_list[*(const uint16_t *)p2].c;
+  return x < y ? -1 : x > y;
+}
+
+// Reads the canonical decompositions into two characters from
+// UnicodeData.txt. Only the ones which NFC composes again, the Primary
+// Composites: not the Composition Exclusions. Sorted by b, a.
+static int read_nfc(void) {
+  FILE *fp = fopen("UnicodeData.txt", "r");
+  char line[512];
+  if (!fp) {
+    fprintf(stderr, "Cannot open UnicodeData.txt\n");
+    return -1;
+  }
+  while (fgets(line, sizeof(line), fp)) {
+    unsigned c, a, b;
+    char tmp[8];
+    size_t len;
+    char *norm;
+    // cp;name;gc;ccc;bidi;decomposition. Not the <compat> ones.
+    if (sscanf(line, "%X;%*[^;];%*[^;];%*[^;];%*[^;];%X %X;", &c, &a, &b) != 3)
+      continue;
+    if (!enc_utf8(tmp, &len, c))
+      continue;
+    norm = u8ident_normalize(tmp, (int)len);
+    if (norm && strEQ(tmp, norm)) {
+      if (nfc_count >= MAX_NFC) {
+        fprintf(stderr, "Too many compositions; increase MAX_NFC\n");
+        free(norm);
+        fclose(fp);
+        return -1;
+      }
+      nfc_list[nfc_count++] = (struct nfc_pair){b, a, c};
+    }
+    free(norm);
+  }
+  fclose(fp);
+  qsort(nfc_list, nfc_count, sizeof(*nfc_list), cmp_nfc);
+  fprintf(stderr, "read_nfc: loaded %d compositions\n", nfc_count);
   return 0;
 }
 
@@ -509,8 +572,8 @@ static void gen_c11_all(void) {
   printf("%s created\n", header);
 }
 
-// XID, only recommended scripts and IdTypes, mandate NFC: no character which
-// is, or may be not normalized. So no combining mark which may be composed.
+// XID, only recommended scripts and IdTypes, and stable with NFC. With the
+// canonical compositions of these characters, to normalize them to NFC.
 static void gen_unitr39(void) {
   const char *header = "unitr39.h";
 #ifdef HAVE_SYS_STAT_H
@@ -554,8 +617,10 @@ static void gen_unitr39(void) {
       "   UNICODE version %d.%d\n"
       "   Filtered XID_Start/Continue with allowed scripts, safe IDTypes and "
       "NFC.\n"
-      "   All characters are NFC_Quick_Check=Yes: a string of them is in NFC,\n"
-      "   if its marks are sorted by their Canonical_Combining_Class.\n"
+      "   All characters are stable with NFC. A string of them is in NFC, if\n"
+      "   its marks are sorted by their Canonical_Combining_Class, and if it\n"
+      "   has no character which may be composed with the one before: no b\n"
+      "   of the tr39_nfc_list.\n"
       "*/\n"
       "\n"
       "#include <stdint.h>\n"
@@ -652,6 +717,12 @@ static void gen_unitr39(void) {
       "    uint32_t to;\n"
       "    uint8_t ccc; // Canonical_Combining_Class\n"
       "};\n"
+      "\n"
+      "struct nfc_tr39 {\n"
+      "    uint32_t b; // may be composed (NFC_Quick_Check=Maybe)\n"
+      "    uint32_t a; // with this character before it\n"
+      "    uint32_t c; // to their canonical composition\n"
+      "};\n"
       "\n",
       f);
   fputs("// Filtering allowed scripts, XID_Start, Skipped Ids, !MEDIAL and "
@@ -686,11 +757,10 @@ static void gen_unitr39(void) {
       if (BITGET(u, cp))
         continue;
       uint8_t s = u8ident_get_script(cp);
-      // With the combining marks, but only NFC_Quick_Check=Yes: not the
-      // marks which may be composed with their base, as U+301.
-      if (s < FIRST_EXCLUDED_SCRIPT && !u8ident_maybe_normalized(cp) &&
-          !isSkipIdtype(cp) && !isArabicPresentationForm(cp) &&
-          !isHalfwidthOrFullwidth(cp)) {
+      // With the combining marks. Also with the marks which may be composed
+      // with their base (NFC_Quick_Check=Maybe), as U+301: see tr39_nfc_list.
+      if (s < FIRST_EXCLUDED_SCRIPT && !isSkipIdtype(cp) &&
+          !isArabicPresentationForm(cp) && !isHalfwidthOrFullwidth(cp)) {
         size_t len;
         if (enc_utf8(tmp, &len, cp)) {
           char *norm = u8ident_normalize(tmp, sizeof(tmp));
@@ -742,14 +812,59 @@ static void gen_unitr39(void) {
          stats.ranges, stats.singles, stats.codepoints);
   memset(&stats, 0, sizeof(stats));
 
+  // All characters of the TR39 lists, and of their canonical decompositions
+  static uint8_t m[0x110000 >> 3];
+  for (size_t i = 0; i < sizeof(m); i++)
+    m[i] = u[i] | c[i];
+  for (bool more = true; more;) {
+    more = false;
+    for (int i = 0; i < nfc_count; i++) {
+      const struct nfc_pair *p = &nfc_list[i];
+      if (BITGET(m, p->c) && !(BITGET(m, p->a) && BITGET(m, p->b))) {
+        BITSET(m, p->a);
+        BITSET(m, p->b);
+        more = true;
+      }
+    }
+  }
+  // Only the compositions with these. Some compose to a character which is
+  // not in the TR39 lists: these must be composed too, to be rejected.
+  {
+    int n = 0;
+    for (int i = 0; i < nfc_count; i++) {
+      if (BITGET(m, nfc_list[i].b))
+        nfc_list[n++] = nfc_list[i];
+    }
+    nfc_count = n;
+  }
+  for (uint32_t cp = 0x80; cp < 0x110000; cp++) {
+    bool is_b = false, is_c = false;
+    if (!(BITGET(m, cp)))
+      continue;
+    for (int i = 0; i < nfc_count; i++) {
+      is_b |= nfc_list[i].b == cp;
+      is_c |= nfc_list[i].c == cp;
+    }
+    // e.g. the Hangul Jamo, which are composed without a list
+    if (u8ident_maybe_normalized(cp) && !is_b) {
+      fprintf(stderr, "U+%04X may be composed, but is not in tr39_nfc_list\n",
+              cp);
+      exit(1);
+    }
+    if (is_b && is_c) {
+      fprintf(stderr, "U+%04X of tr39_nfc_list is decomposed itself\n", cp);
+      exit(1);
+    }
+  }
+
   fputs("\n// The Canonical_Combining_Class of the marks in tr39_cont_list, "
-        "if not 0.\n"
-        "// Without normalization a sequence of marks must be sorted by it "
-        "to be in NFC.\n",
+        "and in the\n"
+        "// canonical decompositions of the TR39 characters, if not 0.\n"
+        "// A sequence of marks must be sorted by it to be in NFC.\n",
         f);
   fputs("#ifndef EXTERN_SCRIPTS\n", f);
   fputs("const struct range_ccc tr39_ccc_list[] = {\n", f);
-  emit_ccc_ranges(f, c);
+  emit_ccc_ranges(f, m);
   fprintf(f, "}; // %u ranges, %u singles, %u codepoints\n", stats.ranges,
           stats.singles, stats.codepoints);
   fputs("#else\n", f);
@@ -759,6 +874,41 @@ static void gen_unitr39(void) {
   printf("%s:\n  %u ranges, %u singles, %u codepoints\n", "tr39_ccc_list",
          stats.ranges, stats.singles, stats.codepoints);
   memset(&stats, 0, sizeof(stats));
+
+  fputs("\n// The canonical compositions of the TR39 characters, to normalize "
+        "them to NFC:\n"
+        "// b is composed with a to c. Sorted by b, a.\n"
+        "// tr39_nfd_list are the indices into it sorted by c, for the "
+        "canonical\n"
+        "// decompositions of c to a and b.\n"
+        "// Not needed with another normalization, as in libu8ident.\n",
+        f);
+  fputs("#ifndef NO_TR39_NFC\n", f);
+  fputs("#ifndef EXTERN_SCRIPTS\n", f);
+  fputs("const struct nfc_tr39 tr39_nfc_list[] = {\n", f);
+  for (int i = 0; i < nfc_count; i++) {
+    size_t len;
+    enc_utf8(tmp, &len, nfc_list[i].c);
+    fprintf(f, "    {0x%X, 0x%X, 0x%X}, // %s\n", nfc_list[i].b, nfc_list[i].a,
+            nfc_list[i].c, tmp);
+  }
+  fprintf(f, "}; // %d compositions\n", nfc_count);
+  {
+    static uint16_t nfd_list[MAX_NFC];
+    for (int i = 0; i < nfc_count; i++)
+      nfd_list[i] = (uint16_t)i;
+    qsort(nfd_list, nfc_count, sizeof(*nfd_list), cmp_nfd);
+    fputs("const uint16_t tr39_nfd_list[] = {", f);
+    for (int i = 0; i < nfc_count; i++)
+      fprintf(f, "%s%u,", i % 12 ? " " : "\n    ", nfd_list[i]);
+    fputs("\n};\n", f);
+  }
+  fputs("#else\n", f);
+  fprintf(f, "extern const struct nfc_tr39 tr39_nfc_list[%d];\n", nfc_count);
+  fprintf(f, "extern const uint16_t tr39_nfd_list[%d];\n", nfc_count);
+  fputs("#endif\n", f);
+  fputs("#endif\n", f);
+  printf("%s:\n  %d compositions\n", "tr39_nfc_list", nfc_count);
 
   // now more scripts
   fputs("\n\n//---------------------------------------------------\n", f);
@@ -921,11 +1071,24 @@ int main(/*int argc, char **argv*/) {
   u8ident_init(U8ID_PROFILE_TR39_4, U8ID_NFC, 0);
 
   gen_c11_all();
-  if (read_pva() != 0 || read_scx() != 0) {
+  if (read_pva() != 0 || read_scx() != 0 || read_nfc() != 0) {
     fprintf(stderr, "Run: wget -N https://www.unicode.org/Public/UNIDATA/PropertyValueAliases.txt"
-                    " https://www.unicode.org/Public/UNIDATA/ScriptExtensions.txt\n");
+                    " https://www.unicode.org/Public/UNIDATA/ScriptExtensions.txt"
+                    " https://www.unicode.org/Public/UNIDATA/UnicodeData.txt\n");
     u8ident_free();
     return 1;
+  }
+  // The lists are filtered and created with the NFC normalization: not
+  // with another U8ID_NORM, nor with U8ID_TR31=TR39.
+  {
+    char *norm = u8ident_normalize("e\xcc\x81", 3);
+    const bool is_nfc = norm && strEQc(norm, "\xc3\xa9");
+    free(norm);
+    if (!is_nfc) {
+      fprintf(stderr, "mktr39 needs libu8ident with the NFC normalization\n");
+      u8ident_free();
+      return 1;
+    }
   }
   gen_unitr39();
 

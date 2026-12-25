@@ -1909,15 +1909,22 @@ U8ID_LOCAL const struct sc nonxid_script_list[] = {
 #ifndef EXTERN_SCRIPTS
 U8ID_LOCAL const struct scx scx_list[] = {
     // clang-format off
+    {0x00B7, 0x00B7, GC_Po, "\x21\x29\x2c\x33\x35\x0a\x38\x3b\x39\x0b\x0f\x02\x4d\x4e\x64\x77"},	// Avst Cari Copt Dupl Elba Geor Glag Gong Goth Grek Hani Latn Lydi Mahj Perm Shaw
+    {0x02BC, 0x02BC, GC_Lm, "\x05\x07\x08\x02\x9c\x1d\x88"},	// Beng Cyrl Deva Latn Lisu Thai Toto
     {0x02C7, 0x02C7, GC_Lm, "\x06\x02"},	// Bopo Latn                     
     {0x02C9, 0x02CB, GC_Lm, "\x06\x02"},	// Bopo Latn                     
     {0x02CD, 0x02CD, GC_Lm, "\x02\x9c"},	// Latn Lisu                     
     {0x02D7, 0x02D7, GC_Sk, "\x02\x1d"},	// Latn Thai                      (Not_XID)
     {0x02D9, 0x02D9, GC_Sk, "\x06\x02"},	// Bopo Latn                      (Not_NFKC)
+    {0x0300, 0x0300, GC_Mn, "\x96\x2c\x07\x0b\x02\x64\x7e\xaa"},	// Cher Copt Cyrl Grek Latn Perm Sunu Tale
+    {0x0301, 0x0301, GC_Mn, "\x96\x07\x0b\x02\xa5\x7e\xaa\x86"},	// Cher Cyrl Grek Latn Osge Sunu Tale Todr
     {0x0302, 0x0302, GC_Mn, "\x96\x07\x02\xad"},	// Cher Cyrl Latn Tfng           
     {0x0303, 0x0303, GC_Mn, "\x38\x02\x7e\xa9\x1d"},	// Glag Latn Sunu Syrc Thai      
+    {0x0304, 0x0304, GC_Mn, "\x2a\x96\x2c\x07\x39\x0b\x02\xa5\xa9\xad\x86"},	// Aghb Cher Copt Cyrl Goth Grek Latn Osge Syrc Tfng Todr
     {0x0305, 0x0305, GC_Mn, "\x2c\x35\x38\x39\x12\x02"},	// Copt Elba Glag Goth Kana Latn  (Uncommon_Use)
     {0x0306, 0x0306, GC_Mn, "\x07\x0b\x02\x64\xad"},	// Cyrl Grek Latn Perm Tfng      
+    {0x0307, 0x0307, GC_Mn, "\x2c\x33\x10\x02\x64\xa9\xaa\xad\x86"},	// Copt Dupl Hebr Latn Perm Syrc Tale Tfng Todr
+    {0x0308, 0x0308, GC_Mn, "\x04\x07\x33\x39\x0b\x10\x02\x64\xa9\xaa\xad"},	// Armn Cyrl Dupl Goth Grek Hebr Latn Perm Syrc Tale Tfng
     {0x0309, 0x0309, GC_Mn, "\x02\xad"},	// Latn Tfng                     
     {0x030A, 0x030A, GC_Mn, "\x33\x02\xa9"},	// Dupl Latn Syrc                
     {0x030B, 0x030B, GC_Mn, "\x96\x07\x02\xa5"},	// Cher Cyrl Latn Osge           
@@ -1933,6 +1940,7 @@ U8ID_LOCAL const struct scx scx_list[] = {
     {0x032D, 0x032D, GC_Mn, "\x02\x7e\xa9"},	// Latn Sunu Syrc                
     {0x032E, 0x032E, GC_Mn, "\x02\xa9"},	// Latn Syrc                     
     {0x0330, 0x0330, GC_Mn, "\x96\x02\xa9"},	// Cher Latn Syrc                
+    {0x0331, 0x0331, GC_Mn, "\x2a\x96\x39\x02\x7e\xa9\x1d"},	// Aghb Cher Goth Latn Sunu Syrc Thai
     {0x0342, 0x0345, GC_Mn, "\x0b"},	// Grek                          
     {0x0358, 0x0358, GC_Mn, "\x02\xa5"},	// Latn Osge                      (Uncommon_Use)
     {0x035E, 0x035E, GC_Mn, "\x2a\x02\x86"},	// Aghb Latn Todr                
@@ -1943,11 +1951,19 @@ U8ID_LOCAL const struct scx scx_list[] = {
     {0x0485, 0x0486, GC_Mn, "\x07\x02"},	// Cyrl Latn                      (Technical Obsolete)
     {0x0487, 0x0487, GC_Mn, "\x07\x38"},	// Cyrl Glag                      (Technical Obsolete)
     {0x0589, 0x0589, GC_Po, "\x04\x0a\x38"},	// Armn Geor Glag                 (Not_XID)
+    {0x060C, 0x060C, GC_Po, "\x03\x37\xa2\x97\xa9\x1c\x8d"},	// Arab Gara Nkoo Rohg Syrc Thaa Yezi (Not_XID)
+    {0x061B, 0x061B, GC_Po, "\x03\x37\xa2\x97\xa9\x1c\x8d"},	// Arab Gara Nkoo Rohg Syrc Thaa Yezi (Not_XID)
     {0x061C, 0x061C, GC_Cf, "\x03\xa9\x1c"},	// Arab Syrc Thaa                 (Default_Ignorable)
+    {0x061F, 0x061F, GC_Po, "\x8f\x03\x37\xa2\x97\xa9\x1c\x8d"},	// Adlm Arab Gara Nkoo Rohg Syrc Thaa Yezi (Not_XID)
+    {0x0640, 0x0640, GC_Lm, "\x8f\x03\x9d\x50\x69\x71\x97\x7b\xa9"},	// Adlm Arab Mand Mani Ougr Phlp Rohg Sogd Syrc (Obsolete)
     {0x064B, 0x0655, GC_Mn, "\x03\xa9"},	// Arab Syrc                     
     {0x0660, 0x0669, GC_Nd, "\x03\x1c\x8d"},	// Arab Thaa Yezi                
     {0x0670, 0x0670, GC_Mn, "\x03\xa9"},	// Arab Syrc                     
     {0x06D4, 0x06D4, GC_Po, "\x03\x97"},	// Arab Rohg                      (Not_XID)
+    {0x0951, 0x0951, GC_Mn, "\x05\x08\x3a\x0c\x0d\x13\x02\x16\x5d\xa1\x18\x76\x1a\x1b\x85"},	// Beng Deva Gran Gujr Guru Knda Latn Mlym Nand Newa Orya Shrd Taml Telu Tirh (Obsolete)
+    {0x0952, 0x0952, GC_Mn, "\x05\x08\x3a\x0c\x0d\x13\x02\x16\xa1\x18\x1a\x1b\x85"},	// Beng Deva Gran Gujr Guru Knda Latn Mlym Newa Orya Taml Telu Tirh (Obsolete)
+    {0x0964, 0x0964, GC_Po, "\x05\x08\x32\x3b\x52\x3a\x0c\x0d\x13\x4e\x16\x5d\x60\x18\x48\x19\xa8\x82\x1a\x1b\x85"},	// Beng Deva Dogr Gong Gonm Gran Gujr Guru Knda Mahj Mlym Nand Onao Orya Sind Sinh Sylo Takr Taml Telu Tirh (Not_XID)
+    {0x0965, 0x0965, GC_Po, "\x05\x08\x32\x3b\x52\x3a\x0c\x3c\x0d\x13\x9b\x4e\x16\x5d\x60\x18\x48\x19\xa8\x82\x1a\x1b\x85"},	// Beng Deva Dogr Gong Gonm Gran Gujr Gukh Guru Knda Limb Mahj Mlym Nand Onao Orya Sind Sinh Sylo Takr Taml Telu Tirh (Not_XID)
     {0x0966, 0x096F, GC_Nd, "\x08\x32\x43\x4e"},	// Deva Dogr Kthi Mahj           
     {0x09E6, 0x09EF, GC_Nd, "\x05\x94\xa8"},	// Beng Cakm Sylo                
     {0x0A66, 0x0A6F, GC_Nd, "\x0d\x5a"},	// Guru Mult                      (Uncommon_Use)
@@ -1985,6 +2001,7 @@ U8ID_LOCAL const struct scx scx_list[] = {
     {0x1CEC, 0x1CEC, GC_Lo, "\x08"},	// Deva                           (Obsolete)
     {0x1CED, 0x1CED, GC_Mn, "\x05\x08\xa1\x76"},	// Beng Deva Newa Shrd            (Obsolete)
     {0x1CEE, 0x1CF1, GC_Lo, "\x08"},	// Deva                           (Obsolete)
+    {0x1CF2, 0x1CF2, GC_Lo, "\x05\x08\x3a\x13\x16\x5d\x18\x19\x1b\x85\x89"},	// Beng Deva Gran Knda Mlym Nand Orya Sinh Telu Tirh Tutg (Obsolete)
     {0x1CF3, 0x1CF3, GC_Lo, "\x08\x3a"},	// Deva Gran                      (Obsolete)
     {0x1CF4, 0x1CF4, GC_Mn, "\x08\x3a\x13\x89"},	// Deva Gran Knda Tutg            (Obsolete)
     {0x1CF5, 0x1CF7, GC_Lo, "\x05"},	// Beng                           (Obsolete)
@@ -2000,12 +2017,17 @@ U8ID_LOCAL const struct scx scx_list[] = {
     {0x20F0, 0x20F0, GC_Mn, "\x08\x3a\x02"},	// Deva Gran Latn                
     {0x2E17, 0x2E17, GC_Pd, "\x2c\x02"},	// Copt Latn                      (Not_XID)
     {0x2E30, 0x2E30, GC_Po, "\x21\x68"},	// Avst Orkh                      (Exclusion Not_XID)
+    {0x2E31, 0x2E31, GC_Po, "\x21\x29\x0a\x61\x43\x4d\x74"},	// Avst Cari Geor Hung Kthi Lydi Samr (Obsolete Not_XID)
     {0x2E3C, 0x2E3C, GC_Po, "\x33"},	// Dupl                           (Exclusion Not_XID)
     {0x2E41, 0x2E41, GC_Po, "\x8f\x03\x61"},	// Adlm Arab Hung                 (Not_XID)
     {0x2E43, 0x2E43, GC_Po, "\x07\x38"},	// Cyrl Glag                      (Not_XID)
     {0x2FF0, 0x2FFF, GC_So, "\x0f\x84"},	// Hani Tang                      (Not_XID)
+    {0x3001, 0x3001, GC_Po, "\x06\x0e\x0f\x11\x12\x58\xb0"},	// Bopo Hang Hani Hira Kana Mong Yiii (Not_XID)
+    {0x3002, 0x3002, GC_Po, "\x06\x0e\x0f\x11\x12\x58\x6e\xb0"},	// Bopo Hang Hani Hira Kana Mong Phag Yiii (Not_XID)
     {0x3003, 0x3003, GC_Po, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Not_XID)
     {0x3006, 0x3006, GC_Lo, "\x0f"},	// Hani                          
+    {0x3008, 0x3009, GC_Ps, "\x06\x0e\x0f\x11\x12\x58\x1e\xb0"},	// Bopo Hang Hani Hira Kana Mong Tibt Yiii (Not_XID)
+    {0x300A, 0x300B, GC_Ps, "\x06\x0e\x0f\x11\x12\x9c\x58\x1e\xb0"},	// Bopo Hang Hani Hira Kana Lisu Mong Tibt Yiii (Not_XID)
     {0x300C, 0x3011, GC_Ps, "\x06\x0e\x0f\x11\x12\xb0"},	// Bopo Hang Hani Hira Kana Yiii  (Not_XID)
     {0x3013, 0x3013, GC_So, "\x06\x0e\x0f\x11\x12"},	// Bopo Hang Hani Hira Kana       (Not_XID)
     {0x3014, 0x301B, GC_Ps, "\x06\x0e\x0f\x11\x12\xb0"},	// Bopo Hang Hani Hira Kana Yiii  (Not_XID)
@@ -2032,6 +2054,11 @@ U8ID_LOCAL const struct scx scx_list[] = {
     {0x33E0, 0x33FE, GC_So, "\x0f"},	// Hani                           (Not_NFKC)
     {0xA66F, 0xA66F, GC_Mn, "\x07\x38"},	// Cyrl Glag                      (Uncommon_Use)
     {0xA700, 0xA707, GC_Sk, "\x0f\x02"},	// Hani Latn                      (Obsolete Not_XID)
+    {0xA830, 0xA832, GC_No, "\x08\x32\x0c\x0d\x47\x13\x43\x4e\x16\x57\x5d\x76\x48\x82\x85\x89"},	// Deva Dogr Gujr Guru Khoj Knda Kthi Mahj Mlym Modi Nand Shrd Sind Takr Tirh Tutg (Not_XID)
+    {0xA833, 0xA835, GC_No, "\x08\x32\x0c\x0d\x47\x13\x43\x4e\x57\x5d\x76\x48\x82\x85\x89"},	// Deva Dogr Gujr Guru Khoj Knda Kthi Mahj Modi Nand Shrd Sind Takr Tirh Tutg (Not_XID)
+    {0xA836, 0xA837, GC_So, "\x08\x32\x0c\x0d\x47\x43\x4e\x57\x48\x82\x85"},	// Deva Dogr Gujr Guru Khoj Kthi Mahj Modi Sind Takr Tirh (Not_XID)
+    {0xA838, 0xA838, GC_Sc, "\x08\x32\x0c\x0d\x47\x43\x4e\x57\x76\x48\x82\x85"},	// Deva Dogr Gujr Guru Khoj Kthi Mahj Modi Shrd Sind Takr Tirh (Not_XID)
+    {0xA839, 0xA839, GC_So, "\x08\x32\x0c\x0d\x47\x43\x4e\x57\x48\x82\x85"},	// Deva Dogr Gujr Guru Khoj Kthi Mahj Modi Sind Takr Tirh (Not_XID)
     {0xA8F1, 0xA8F1, GC_Mn, "\x05\x08\x89"},	// Beng Deva Tutg                 (Obsolete)
     {0xA8F3, 0xA8F3, GC_Lo, "\x08\x1a"},	// Deva Taml                      (Obsolete)
     {0xA92E, 0xA92E, GC_Po, "\x99\x02\x17"},	// Kali Latn Mymr                 (Not_XID)
@@ -2061,9 +2088,9 @@ U8ID_LOCAL const struct scx scx_list[] = {
     {0x1D360, 0x1D371, GC_No, "\x0f"},	// Hani                           (Not_XID)
     {0x1F250, 0x1F251, GC_So, "\x0f"},	// Hani                           (Not_NFKC)
     // clang-format on
-}; // 58 ranges, 93 single codepoints
+}; // 63 ranges, 115 single codepoints
 #else
-extern const struct scx scx_list[151];
+extern const struct scx scx_list[178];
 #endif
 
 #ifndef DISABLE_CHECK_XID
@@ -12813,7 +12840,7 @@ U8ID_LOCAL const struct range_bool bidi_list[] = {
 // Greek-Latin confusables. See doc/P2538R0.md (Appendix F - Greek Confusables)
 // for TR39
 #ifdef EXTERN_SCRIPTS
-extern const uint32_t greek_confus_list[69];
+extern const uint32_t greek_confus_list[68];
 #else
 U8ID_LOCAL const uint32_t greek_confus_list[] = {
     0x0370, // ( Ͱ → Ⱶ ) GREEK CAPITAL LETTER HETA → LATIN CAPITAL LETTER HALF H
@@ -12843,7 +12870,6 @@ U8ID_LOCAL const uint32_t greek_confus_list[] = {
     0x03A4, // ( Τ → T ) GREEK CAPITAL LETTER TAU → LATIN CAPITAL LETTER T
     0x03A5, // ( Υ → Y ) GREEK CAPITAL LETTER UPSILON → LATIN CAPITAL LETTER Y
     0x03A7, // ( Χ → X ) GREEK CAPITAL LETTER CHI → LATIN CAPITAL LETTER X
-    0x03B1, // ( α → a ) GREEK SMALL LETTER ALPHA → LATIN SMALL LETTER A
     0x03B2, // ( β → ß ) GREEK SMALL LETTER BETA → LATIN SMALL LETTER SHARP S
     0x03B3, // ( γ → y ) GREEK SMALL LETTER GAMMA → LATIN SMALL LETTER Y
     0x03B4, // ( δ → ẟ ) GREEK SMALL LETTER DELTA → LATIN SMALL LETTER DELTA
@@ -12911,5 +12937,32 @@ U8ID_LOCAL const uint32_t greek_confus_list[] = {
              // LETTER L
     0x1D230, // ( 𝈰 → ꟻ ) GREEK INSTRUMENTAL NOTATION SYMBOL-30 → LATIN
              // EPIGRAPHIC LETTER REVERSED F
+};
+#endif
+
+// The Latin letters of these Greek-Latin confusables.
+#ifdef EXTERN_SCRIPTS
+extern const uint32_t latin_greek_confus_list[19];
+#else
+U8ID_LOCAL const uint32_t latin_greek_confus_list[] = {
+    0x0041, // ( Α → A ) GREEK CAPITAL LETTER ALPHA → LATIN CAPITAL LETTER A
+    0x0042, // ( Β → B ) GREEK CAPITAL LETTER BETA → LATIN CAPITAL LETTER B
+    0x0045, // ( Ε → E ) GREEK CAPITAL LETTER EPSILON → LATIN CAPITAL LETTER E
+    0x0048, // ( Η → H ) GREEK CAPITAL LETTER ETA → LATIN CAPITAL LETTER H
+    0x004B, // ( Κ → K ) GREEK CAPITAL LETTER KAPPA → LATIN CAPITAL LETTER K
+    0x004D, // ( Μ → M ) GREEK CAPITAL LETTER MU → LATIN CAPITAL LETTER M
+    0x004E, // ( Ν → N ) GREEK CAPITAL LETTER NU → LATIN CAPITAL LETTER N
+    0x004F, // ( Ο → O ) GREEK CAPITAL LETTER OMICRON → LATIN CAPITAL LETTER O
+    0x0050, // ( Ρ → P ) GREEK CAPITAL LETTER RHO → LATIN CAPITAL LETTER P
+    0x0054, // ( Τ → T ) GREEK CAPITAL LETTER TAU → LATIN CAPITAL LETTER T
+    0x0058, // ( Χ → X ) GREEK CAPITAL LETTER CHI → LATIN CAPITAL LETTER X
+    0x0059, // ( Υ → Y ) GREEK CAPITAL LETTER UPSILON → LATIN CAPITAL LETTER Y
+    0x005A, // ( Ζ → Z ) GREEK CAPITAL LETTER ZETA → LATIN CAPITAL LETTER Z
+    0x006C, // ( Ι → l ) GREEK CAPITAL LETTER IOTA → LATIN SMALL LETTER L
+    0x006F, // ( ο → o ) GREEK SMALL LETTER OMICRON → LATIN SMALL LETTER O
+    0x0070, // ( ρ → p ) GREEK SMALL LETTER RHO → LATIN SMALL LETTER P
+    0x0075, // ( υ → u ) GREEK SMALL LETTER UPSILON → LATIN SMALL LETTER U
+    0x0079, // ( γ → y ) GREEK SMALL LETTER GAMMA → LATIN SMALL LETTER Y
+    0x00DF, // ( β → ß ) GREEK SMALL LETTER BETA → LATIN SMALL LETTER SHARP S
 };
 #endif

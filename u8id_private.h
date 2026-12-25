@@ -228,8 +228,38 @@ U8ID_LOCAL enum u8id_options u8ident_tr31(void);
 U8ID_LOCAL unsigned u8ident_options(void);
 U8ID_LOCAL unsigned u8ident_maxlength(void);
 U8ID_LOCAL const char *u8ident_errstr(int errcode);
-// from u8idnorm.c
+// from u8idnorm.c. Does not validate.
 U8ID_LOCAL uint32_t dec_utf8(char **strp);
+/* Decodes the next character at *sp, and advances *sp. False if it is not
+   well-formed UTF-8 (a lone or missing continuation byte, an overlong
+   form, a surrogate, above U+10FFFF), or not complete before e. */
+static inline bool u8ident_next_cp(char **sp, const char *e, uint32_t *cp) {
+  const unsigned char *s = (const unsigned char *)*sp;
+  const unsigned char c = *s;
+  uint32_t u;
+  int len;
+  if (likely(c < 0x80)) {
+    *cp = c;
+    *sp += 1;
+    return true;
+  }
+  // C0 and C1 are overlong, F5.. above U+10FFFF
+  len = c < 0xC2 ? 0 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : c < 0xF5 ? 4 : 0;
+  if (unlikely(!len || len > e - *sp))
+    return false;
+  u = c & (0xFFU >> (len + 1));
+  for (int i = 1; i < len; i++) {
+    if (unlikely((s[i] & 0xC0) != 0x80))
+      return false;
+    u = u << 6 | (s[i] & 0x3F);
+  }
+  if (unlikely(len == 3 ? u < 0x800 || (u >= 0xD800 && u <= 0xDFFF)
+                        : len == 4 && (u < 0x10000 || u > 0x10FFFF)))
+    return false;
+  *cp = u;
+  *sp += len;
+  return true;
+}
 U8ID_LOCAL char *enc_utf8(char *dest, size_t *lenp, const uint32_t cp);
 // the Canonical_Combining_Class, from u8idnorm.c
 U8ID_LOCAL uint8_t u8ident_ccc(const uint32_t cp);

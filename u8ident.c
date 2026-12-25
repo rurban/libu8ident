@@ -153,7 +153,7 @@ U8ID_EXTERN void u8ident_set_maxlength(unsigned maxlen) {
 
 unsigned u8ident_maxlength(void) { return s_maxlen; }
 
-#if U8ID_TR31 == 3 /* TR39: provide dec_utf8 and u8ident_normalize inline */
+#if U8ID_TR31 == 3 /* TR39: provide dec_utf8 inline */
 #include <errno.h>
 
 typedef struct {
@@ -208,6 +208,8 @@ U8ID_LOCAL uint32_t dec_utf8(char **strp) {
   return cp;
 }
 
+#  ifdef NO_UNITR39
+/* Without the TR39 lists there is no normalization: in u8idscr.c */
 U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
   char *dest = malloc(srcsz + 1);
   if (dest) {
@@ -216,15 +218,8 @@ U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
   }
   return dest;
 }
+#  endif
 #endif /* U8ID_TR31 == 3 */
-
-/* TR39 is not normalized: only with its marks in canonical order an
-   identifier is in NFC. */
-#if U8ID_TR31 == 3 && !defined NO_UNITR39
-#  define CHECK_CCC 1
-#else
-#  define CHECK_CCC 0
-#endif
 
 /* The profile of the script checks.
    A compile-time U8ID_PROFILE overrides the runtime profile. */
@@ -233,22 +228,6 @@ U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
 #else
 #  define PROFILE s_u8id_profile
 #endif
-
-/* Decodes the next character at *sp. False if it is ill-formed, or not
-   complete before e. */
-static inline bool u8ident_next_cp(char **sp, const char *e, uint32_t *cp) {
-  const unsigned char c = (unsigned char)**sp;
-  const int len = c < 0x80   ? 1
-                  : c < 0xC0 ? 0
-                  : c < 0xE0 ? 2
-                  : c < 0xF0 ? 3
-                  : c < 0xF8 ? 4
-                             : 0;
-  if (unlikely(!len || len > e - *sp))
-    return false;
-  *cp = dec_utf8(sp);
-  return true;
-}
 
 /* The TR31 set of identifier characters. Defaults to XID (0) */
 static inline enum xid_e u8ident_xid(void) {
@@ -303,7 +282,6 @@ static inline bool u8ident_is_start(const uint32_t cp, func_tr31 *id_start) {
 #  endif
 }
 
-#  if U8ID_TR31 != 3 /* != TR39 */
 /* Checks only the characters of the identifier, which is not normalized:
    they must be in the TR31 set, as the characters of its normalized form. */
 static enum u8id_errors u8ident_check_xid(const char *buf, const int bufsz) {
@@ -339,7 +317,6 @@ static enum u8id_errors u8ident_check_xid(const char *buf, const int bufsz) {
   }
   return U8ID_EOK;
 }
-#  endif
 #endif
 
 /* Checks the characters, marks and scripts of the identifier, which is
@@ -362,9 +339,8 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
   int seq_mn = 0;
 #ifdef HAVE_CONFUS
   uint32_t greek_confus_cp = 0;
-#endif
-#if U8ID_TR31 == 3 && !defined NO_UNITR39
-  uint8_t prev_ccc = 0;
+  bool id_latin = false, id_greek = false, greek_distinct = false;
+  uint32_t latin_confus_cp = 0;
 #endif
   assert(xid >= 0 && xid <= LAST_XID_E);
 #ifndef DISABLE_CHECK_XID
@@ -460,7 +436,7 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
       }
     }
     // All other marks. There are none below U+300, and none are Latin.
-    if (!scx && (restricted || CHECK_CCC) && cp >= 0x300 && scr != SC_Latin &&
+    if (!scx && restricted && cp >= 0x300 && scr != SC_Latin &&
         u8ident_is_MARK(cp)) {
       is_mark = true;
 #ifndef DISABLE_CHECK_XID
@@ -474,14 +450,6 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
     }
 
     if (is_mark) {
-#if CHECK_CCC
-      const uint8_t ccc = u8ident_tr39_ccc(cp);
-      if (unlikely(ccc && ccc < prev_ccc)) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_COMBINE;
-      }
-      prev_ccc = ccc;
-#endif
       if (unlikely(mark_rules &&
                    !u8ident_check_mark(cp, nonspacing, scr, scx, basesc,
                                        base_cp, prev_cp, &seq_mn))) {
@@ -491,9 +459,6 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
     } else {
       seq_mn = 0;
       base_cp = cp;
-#if CHECK_CCC
-      prev_ccc = 0;
-#endif
     }
 
     if (!has_sc) {
@@ -542,16 +507,21 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
         has_latin = true;
     }
 #ifdef HAVE_CONFUS
-    // TR39_4: some Greek may mix with Latin, only not the confusables.
-    // Remember them for a later Latin.
-    if (scr == SC_Greek && profile == U8ID_PROFILE_TR39_4 &&
-        u8ident_is_greek_latin_confus(cp)) {
-      if (has_latin) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_CONFUS;
+    // TR39_4: some Greek may mix with Latin, only not the confusables. They
+    // are judged at the end of the identifier.
+    if (profile == U8ID_PROFILE_TR39_4) {
+      if (scr == SC_Greek) {
+        id_greek = true;
+        if (u8ident_is_greek_latin_confus(cp)) {
+          if (!greek_confus_cp)
+            greek_confus_cp = cp;
+        } else if (u8ident_is_greek_distinct(cp))
+          greek_distinct = true;
+      } else if (scr == SC_Latin) {
+        id_latin = true;
+        if (!latin_confus_cp && u8ident_is_latin_greek_confus(cp))
+          latin_confus_cp = cp;
       }
-      ctx->has_greek_confus = 1;
-      greek_confus_cp = cp;
     }
 #endif
     if (!is_mark)
@@ -584,6 +554,24 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
     }
 #endif
   }
+#ifdef HAVE_CONFUS
+  // A Greek letter which looks like a Latin one is confusable, if its
+  // identifier has a Latin letter, or no Greek letter without a Latin
+  // look-alike: ο and xο, but not λόγος.
+  if (greek_confus_cp && (id_latin || !greek_distinct)) {
+    if (has_latin) {
+      ctx->last_cp = greek_confus_cp;
+      return U8ID_ERR_CONFUS;
+    }
+    ctx->has_greek_confus = 1; // for a later Latin
+  }
+  // And a Latin letter which looks like a Greek one, in an identifier with
+  // Greek letters: Δo
+  if (latin_confus_cp && id_greek) {
+    ctx->last_cp = latin_confus_cp;
+    return U8ID_ERR_CONFUS;
+  }
+#endif
   return ret;
 }
 
@@ -601,19 +589,39 @@ static enum u8id_errors u8ident_check_ctx(const char *buf, const int bufsz,
   return ret;
 }
 
-#if U8ID_TR31 != 3 /* != TR39 */
-/* Has the identifier characters which are not, or maybe not normalized? */
+#if U8ID_TR31 == 3 && defined NO_UNITR39
+/* Without the TR39 lists there is no normalization */
+static bool u8ident_need_normalize(const char *buf, const int bufsz) {
+  (void)buf;
+  (void)bufsz;
+  return false;
+}
+#elif U8ID_TR31 == 3 /* TR39: normalized with its lists, in u8idscr.c */
+#  define u8ident_need_normalize u8ident_tr39_need_normalize
+#else
+/* Has the identifier characters which are not, or maybe not normalized?
+   Or marks which are not sorted by their Canonical_Combining_Class: they
+   are reordered in all forms, also if they do not compose. */
 static bool u8ident_need_normalize(const char *buf, const int bufsz) {
   char *s = (char *)buf;
   const char *e = &buf[bufsz];
   uint32_t cp;
+  uint8_t prev_ccc = 0;
   while (s < e && *s) {
-    if ((unsigned char)*s < 0x80)
+    uint8_t ccc;
+    if ((unsigned char)*s < 0x80) {
       s++; // ASCII is normalized in all forms
-    else if (!u8ident_next_cp(&s, e, &cp))
+      prev_ccc = 0;
+      continue;
+    }
+    if (!u8ident_next_cp(&s, e, &cp))
       return false; // ill-formed, rejected by the check
-    else if (u8ident_maybe_normalized(cp))
+    if (u8ident_maybe_normalized(cp))
       return true;
+    ccc = cp < 0x300 ? 0 : u8ident_ccc(cp);
+    if (ccc && ccc < prev_ccc)
+      return true;
+    prev_ccc = ccc;
   }
   return false;
 }
@@ -625,7 +633,6 @@ static bool u8ident_need_normalize(const char *buf, const int bufsz) {
    composes characters: not their decompositions with NFD, NFKD and FCD. */
 static enum u8id_errors u8ident_check_norm(const char *buf, const int bufsz,
                                            char **outnorm) {
-#if U8ID_TR31 != 3 /* != TR39 */
   if (unlikely(u8ident_need_normalize(buf, bufsz))) {
     enum u8id_errors ret;
     const unsigned maxlen = s_maxlen;
@@ -644,10 +651,12 @@ static enum u8id_errors u8ident_check_norm(const char *buf, const int bufsz,
       memcpy(src, buf, bufsz);
       src[bufsz] = '\0';
       srclen = strlen(src);
+#if U8ID_TR31 != 3 /* != TR39 */
       // No caller-visible normalized string needed: avoid the heap
       // allocation via the static-buffer variant.
       if (!outnorm)
         norm = u8ident_normalize_static(src, (int)srclen);
+#endif
       if (!norm) {
         s_maxlen = UINT_MAX; // also if longer than the maxlength
         norm = heap = u8ident_normalize(src, (int)srclen);
@@ -681,9 +690,6 @@ static enum u8id_errors u8ident_check_norm(const char *buf, const int bufsz,
     ret = u8ident_check_ctx(buf, bufsz, true);
     return ret < 0 ? ret : (enum u8id_errors)(ret | U8ID_EOK_NORM);
   }
-#else
-  (void)outnorm;
-#endif
   return u8ident_check_ctx(buf, bufsz, true);
 }
 

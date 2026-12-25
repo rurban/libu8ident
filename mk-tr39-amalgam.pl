@@ -195,6 +195,7 @@ sub inline_array {
 print "/* ---- Inlined data from scripts.h, mark.h ---- */\n\n";
 inline_array('scripts.h', 'bidi_list');
 inline_array('scripts.h', 'greek_confus_list');
+inline_array('scripts.h', 'latin_greek_confus_list');
 inline_array('scripts.h', 'nonxid_script_list');
 inline_array('scripts.h', 'scx_list');
 inline_array('scripts.h', 'all_scripts');
@@ -217,6 +218,41 @@ U8ID_LOCAL const char *u8ident_errstr(int errcode) {
   };
   assert(errcode >= -6 && errcode <= 3);
   return _str[errcode + 6];
+}
+
+/* ---- UTF-8 ---- */
+
+U8ID_LOCAL uint32_t dec_utf8(char **strp);
+
+/* Decodes the next character at *sp, and advances *sp. False if it is not
+   well-formed UTF-8 (a lone or missing continuation byte, an overlong
+   form, a surrogate, above U+10FFFF), or not complete before e. */
+static inline bool u8ident_next_cp(char **sp, const char *e, uint32_t *cp) {
+  const unsigned char *s = (const unsigned char *)*sp;
+  const unsigned char c = *s;
+  uint32_t u;
+  int len;
+  if (likely(c < 0x80)) {
+    *cp = c;
+    *sp += 1;
+    return true;
+  }
+  /* C0 and C1 are overlong, F5.. above U+10FFFF */
+  len = c < 0xC2 ? 0 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : c < 0xF5 ? 4 : 0;
+  if (unlikely(!len || len > e - *sp))
+    return false;
+  u = c & (0xFFU >> (len + 1));
+  for (int i = 1; i < len; i++) {
+    if (unlikely((s[i] & 0xC0) != 0x80))
+      return false;
+    u = u << 6 | (s[i] & 0x3F);
+  }
+  if (unlikely(len == 3 ? u < 0x800 || (u >= 0xD800 && u <= 0xDFFF)
+                        : len == 4 && (u < 0x10000 || u > 0x10FFFF)))
+    return false;
+  *cp = u;
+  *sp += len;
+  return true;
 }
 
 /* ---- Context management ---- */
@@ -418,22 +454,6 @@ U8ID_LOCAL uint32_t dec_utf8(char **strp) {
   return cp;
 }
 
-/* Decodes the next character at *sp. False if it is ill-formed, or not
-   complete before e. */
-static inline bool u8ident_next_cp(char **sp, const char *e, uint32_t *cp) {
-  const unsigned char c = (unsigned char)**sp;
-  const int len = c < 0x80   ? 1
-                  : c < 0xC0 ? 0
-                  : c < 0xE0 ? 2
-                  : c < 0xF0 ? 3
-                  : c < 0xF8 ? 4
-                             : 0;
-  if (unlikely(!len || len > e - *sp))
-    return false;
-  *cp = dec_utf8(sp);
-  return true;
-}
-
 /* ---- Core: check_buf (no #if, uses struct pointers) ---- */
 /* Keep in sync with u8ident_check_buf_impl in u8ident.c */
 
@@ -446,8 +466,36 @@ static enum u8id_errors u8ident_err_xid(const uint32_t cp) {
   return U8ID_ERR_XID;
 }
 
-/* Checks the characters, marks and scripts of the identifier, and adds its
-   scripts to the context. */
+/* Checks only the characters of the identifier, which is not normalized:
+   they must be TR39 identifier characters, as the characters of its
+   normalized form. */
+static enum u8id_errors u8ident_check_xid(const char *buf, const int bufsz) {
+  struct ctx_t *ctx = u8ident_ctx();
+  char *s = (char *)buf;
+  const char *e = &buf[bufsz];
+  bool is_first = true;
+  uint32_t cp = 0;
+  while (s < e && *s) {
+    if (unlikely(!u8ident_next_cp(&s, e, &cp))) {
+      ctx->last_cp = 0;
+      return U8ID_ERR_ENCODING;
+    }
+    if (unlikely(!isTR39_start_p(cp) && (is_first || !isTR39_cont_p(cp)))) {
+      ctx->last_cp = cp;
+      return u8ident_err_xid(cp);
+    }
+    is_first = false;
+  }
+  // The normalization may change a medial form
+  if (!is_first && u8ident_is_tr39_MEDIAL(cp)) {
+    ctx->last_cp = cp;
+    return U8ID_ERR_XID;
+  }
+  return U8ID_EOK;
+}
+
+/* Checks the characters, marks and scripts of the identifier, which is in
+   NFC, and adds its scripts to the context. */
 static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
                                                const char *buf,
                                                const int bufsz) {
@@ -457,8 +505,9 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
   enum u8id_sc basesc = SC_Unknown; /* of the last character with a script */
   uint32_t cp = 0, prev_cp = 0, base_cp = 0, greek_confus_cp = 0;
   int seq_mn = 0;
-  uint8_t prev_ccc = 0;
   bool has_latin = u8ident_has_script_ctx(SC_Latin, ctx);
+  bool id_latin = false, id_greek = false, greek_distinct = false;
+  uint32_t latin_confus_cp = 0;
 
   if (unlikely(bufsz <= 0)) {
     ctx->last_cp = 0;
@@ -481,13 +530,6 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
     const bool is_mark = gc == GC_Mn || gc == GC_Mc || gc == GC_Me;
 
     if (is_mark) {
-      /* Not normalized: only marks in canonical order are in NFC */
-      const uint8_t ccc = u8ident_tr39_ccc(cp);
-      if (unlikely(ccc && ccc < prev_ccc)) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_COMBINE;
-      }
-      prev_ccc = ccc;
       if (unlikely(!u8ident_check_mark(cp, gc != GC_Mc, scr, scx, basesc,
                                        base_cp, prev_cp, &seq_mn))) {
         ctx->last_cp = cp;
@@ -495,7 +537,6 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
       }
     } else {
       seq_mn = 0;
-      prev_ccc = 0;
       base_cp = cp;
     }
 
@@ -524,15 +565,19 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
       if (scr == SC_Latin)
         has_latin = true;
     }
-    /* Some Greek may mix with Latin, only not the confusables.
-       Remember them for a later Latin. */
-    if (scr == SC_Greek && u8ident_is_greek_latin_confus(cp)) {
-      if (has_latin) {
-        ctx->last_cp = cp;
-        return U8ID_ERR_CONFUS;
-      }
-      ctx->has_greek_confus = 1;
-      greek_confus_cp = cp;
+    /* Some Greek may mix with Latin, only not the confusables. They are
+       judged at the end of the identifier. */
+    if (scr == SC_Greek) {
+      id_greek = true;
+      if (u8ident_is_greek_latin_confus(cp)) {
+        if (!greek_confus_cp)
+          greek_confus_cp = cp;
+      } else if (u8ident_is_greek_distinct(cp))
+        greek_distinct = true;
+    } else if (scr == SC_Latin) {
+      id_latin = true;
+      if (!latin_confus_cp && u8ident_is_latin_greek_confus(cp))
+        latin_confus_cp = cp;
     }
     if (!is_mark)
       basesc = scr;
@@ -557,22 +602,76 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
       return U8ID_ERR_XID;
     }
   }
+  /* A Greek letter which looks like a Latin one is confusable, if its
+     identifier has a Latin letter, or no Greek letter without a Latin
+     look-alike: ο and xο, but not λόγος. */
+  if (greek_confus_cp && (id_latin || !greek_distinct)) {
+    if (has_latin) {
+      ctx->last_cp = greek_confus_cp;
+      return U8ID_ERR_CONFUS;
+    }
+    ctx->has_greek_confus = 1; /* for a later Latin */
+  }
+  /* And a Latin letter which looks like a Greek one, in an identifier with
+     Greek letters: Δo */
+  if (latin_confus_cp && id_greek) {
+    ctx->last_cp = latin_confus_cp;
+    return U8ID_ERR_CONFUS;
+  }
   return U8ID_EOK;
 }
 
-/* Only the scripts of a valid identifier are remembered in the context:
-   the scripts of a rejected one are kept for `u8ident_existing_scripts`
-   only, until the next check. */
-U8ID_EXTERN enum u8id_errors u8ident_check_buf(const char *buf, const int bufsz,
-                                          char **outnorm) {
+/* Checks the identifier in NFC. Only the scripts of a valid identifier are
+   remembered in the context: the scripts of a rejected one are kept for
+   `u8ident_existing_scripts` only, until the next check. */
+static enum u8id_errors u8ident_check_ctx(const char *buf, const int bufsz) {
   struct ctx_t *ctx = u8ident_ctx();
   enum u8id_errors ret;
-  (void)outnorm;
   u8ident_begin_ctx(ctx);
   ret = u8ident_check_buf_impl(ctx, buf, bufsz);
   if (ret < 0)
     ctx->is_failed = 1;
   return ret;
+}
+
+/* Canonically equivalent identifiers are the same identifier: all checks
+   are done with the NFC of the identifier. Only its characters must be
+   TR39 identifier characters before the normalization too.
+   Keep in sync with u8ident_check_norm in u8ident.c */
+U8ID_EXTERN enum u8id_errors u8ident_check_buf(const char *buf, const int bufsz,
+                                          char **outnorm) {
+  if (unlikely(u8ident_tr39_need_normalize(buf, bufsz))) {
+    enum u8id_errors ret = u8ident_check_xid(buf, bufsz);
+    char *norm;
+    if (ret < 0)
+      return ret;
+    norm = u8ident_normalize(buf, bufsz);
+    if (norm) {
+      const char *nul = (const char *)memchr(buf, 0, bufsz);
+      const size_t srclen = nul ? (size_t)(nul - buf) : (size_t)bufsz;
+      const size_t len = strlen(norm);
+      const bool changed = len != srclen || memcmp(norm, buf, len) != 0;
+      ret = u8ident_check_ctx(norm, (int)len);
+      if (ret >= 0) {
+        if (changed) {
+          u8ident_ctx()->last_cp = 0;
+          ret = U8ID_EOK_NORM;
+        }
+        if (outnorm) {
+          *outnorm = norm;
+          norm = NULL;
+        }
+      }
+      free(norm);
+      return ret;
+    }
+    // cannot be normalized
+    if (outnorm)
+      *outnorm = NULL;
+    ret = u8ident_check_ctx(buf, bufsz);
+    return ret < 0 ? ret : U8ID_EOK_NORM;
+  }
+  return u8ident_check_ctx(buf, bufsz);
 }
 
 /* ---- String wrapper ---- */

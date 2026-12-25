@@ -520,9 +520,10 @@ is the length of `src` in bytes: pass `strlen(src)`, not an inflated
 value -- it seeds the internal output buffer, which is doubled on
 the first attempt, and fails (returning NULL) if that doubled size
 exceeds `u8ident_maxlength()` (default 1024, raise it via
-`u8ident_set_maxlength()`). In the TR39 amalgam (`libu8ident_c`)
-normalization is a no-op memcpy of `srcsz` bytes, since all TR39
-codepoints are NFC-stable.
+`u8ident_set_maxlength()`). In the TR39 amalgam (`libu8ident_c`),
+and with `--with-tr31=TR39`, only the TR39 identifier characters are
+normalized to NFC, with the canonical compositions in `unitr39.h`
+and without a maxlength.
 
 `const char * u8ident_normalize_static (const char* src, int srcsz)`
 
@@ -538,8 +539,7 @@ large for the static buffer or normalization fails; fall back to
 `u8ident_normalize` in that case. `u8ident_check`/`u8ident_check_buf`
 already do this internally whenever `outnorm` is NULL, so callers
 who only want the pass/fail result never need to free anything.
-Not available in the TR39 amalgam (`libu8ident_c`), where
-`u8ident_normalize` is already allocation-free.
+Not available in the TR39 amalgam (`libu8ident_c`).
 
 `uint32_t u8ident_failed_char (const int ctx)`
 
@@ -569,9 +569,9 @@ Usage:
 
 `libu8ident_c` is a stripped-down variant of `libu8ident` for C and C++
 compilers.  It is pre-configured with the **TR39** profile (the safe subset
-defined in UTS#39 / P2528R1), NFC normalization (proven unnecessary for all
-TR39 codepoints, so replaced by a bare `memcpy`), and always-active
-Greek-Latin confusable detection.
+defined in UTS#39 / P2528R1), NFC normalization (only of the TR39
+characters, with their canonical compositions instead of the big
+normalization tables), and always-active Greek-Latin confusable detection.
 
 It consists of a **single source file** `u8ident-tr39.c` and the public
 header `u8ident_c.h` — no other headers are needed.  The amalgam has zero
@@ -615,21 +615,25 @@ enum u8id_errors u8ident_check_buf(const char *buf, const int len,
 ```
 
 Validate a NUL-terminated UTF-8 string or a length-delimited buffer.
-`outnorm` is always set to `NULL` in `libu8ident_c` (normalization is a
-no-op); the argument is kept for API compatibility.
 
-`libu8ident_c` does not normalize, a valid identifier is in NFC: all its
-characters are stable under NFC. This includes the combining marks which
-are never composed with their base, such as the Thai tone marks and the
-Indic vowel signs, if they are in canonical order (else
-`U8ID_ERR_COMBINE`). Marks which may be composed, as U+0301 COMBINING
-ACUTE ACCENT, are `U8ID_ERR_XID`: use the precomposed é.
+Canonically equivalent identifiers are the same identifier: the
+identifier is checked in its NFC. If it is not in NFC, as a decomposed
+`"Cafe\u0301"`, or with combining marks which are not in canonical order,
+the result is `U8ID_EOK_NORM`, and `*outnorm` is set to its NFC `"Café"`,
+which the caller must free. Use this as the name of the identifier.
+`*outnorm` is not changed if the identifier needed no normalization, so
+initialize it with `NULL`; pass `NULL` as `outnorm` if you don't need it.
 
-#### Error codes
+The characters must be TR39 identifier characters before and after the
+normalization: U+212B ANGSTROM SIGN is `U8ID_ERR_XID`, even if its NFC Å
+is valid. All errors are negative.
+
+#### Return values
 
 | Return value            | Meaning |
 |-------------------------|---------|
 | `U8ID_EOK` (0)          | Valid identifier |
+| `U8ID_EOK_NORM` (1)     | Valid identifier, but not in NFC: see `outnorm` |
 | `U8ID_ERR_XID` (-1)     | Not in XID (Identifier_Status / Identifier_Type) |
 | `U8ID_ERR_SCRIPT` (-2)  | Script not allowed (excluded or limited-use) |
 | `U8ID_ERR_SCRIPTS` (-3) | Mixed scripts violation |
@@ -670,7 +674,7 @@ int main(void) {
     u8ident_init(U8ID_PROFILE_TR39_4, U8ID_NFC, 0);
 
     enum u8id_errors r = u8ident_check((const uint8_t *)"café", NULL);
-    if (r == U8ID_EOK)
+    if (r >= U8ID_EOK)
         printf("OK\n");
     else {
         u8id_ctx_t ctx = u8ident_new_ctx();

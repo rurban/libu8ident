@@ -41,6 +41,9 @@
 #undef EXTERN_SCRIPTS
 #include "unic11.h"
 #ifndef NO_UNITR39
+#  if U8ID_TR31 != 3
+#    define NO_TR39_NFC // normalized by u8idnorm.c
+#  endif
 #  include "unitr39.h"
 #endif
 #include "medial.h"
@@ -486,14 +489,210 @@ U8ID_LOCAL bool u8ident_is_MEDIAL(uint32_t cp) {
 U8ID_LOCAL bool u8ident_is_tr39_MEDIAL(uint32_t cp) {
   return range_bool_search(cp, tr39_medial_list, ARRAY_SIZE(tr39_medial_list));
 }
-/* The Canonical_Combining_Class of a mark in tr39_cont_list. Without
-   normalization only marks sorted by it are in NFC. */
+/* The Canonical_Combining_Class of a mark in the TR39 lists, or in the
+   canonical decomposition of a TR39 character. Only marks sorted by it are
+   in NFC. */
 U8ID_LOCAL uint8_t u8ident_tr39_ccc(const uint32_t cp) {
   const struct range_ccc *r = (const struct range_ccc *)binary_search(
       cp, (char *)tr39_ccc_list, ARRAY_SIZE(tr39_ccc_list),
       sizeof(*tr39_ccc_list));
   return r ? r->ccc : 0;
 }
+
+#  if U8ID_TR31 == 3
+/* ---- NFC of TR39 identifiers ----
+   Without the lists of u8idnorm.c: only with the canonical compositions of
+   the TR39 characters. No Hangul Jamo, they are not in the TR39 lists. */
+
+/* The first canonical composition of tr39_nfc_list not before b, a */
+static const struct nfc_tr39 *tr39_nfc_lower(const uint32_t b,
+                                              const uint32_t a) {
+  const struct nfc_tr39 *p = tr39_nfc_list;
+  size_t n = ARRAY_SIZE(tr39_nfc_list);
+  while (n > 0) {
+    const struct nfc_tr39 *mid = &p[n / 2];
+    if (mid->b < b || (mid->b == b && mid->a < a)) {
+      p = mid + 1;
+      n -= n / 2 + 1;
+    } else
+      n /= 2;
+  }
+  return p;
+}
+
+/* May cp be composed with the character before? NFC_Quick_Check=Maybe */
+static bool tr39_maybe_composed(const uint32_t cp) {
+  const struct nfc_tr39 *p = tr39_nfc_lower(cp, 0);
+  return p < tr39_nfc_list + ARRAY_SIZE(tr39_nfc_list) && p->b == cp;
+}
+
+/* The canonical composition of a and b, or 0 */
+static uint32_t tr39_compose(const uint32_t a, const uint32_t b) {
+  const struct nfc_tr39 *p = tr39_nfc_lower(b, a);
+  return p < tr39_nfc_list + ARRAY_SIZE(tr39_nfc_list) && p->b == b &&
+                 p->a == a
+             ? p->c
+             : 0;
+}
+
+/* Writes the canonical decomposition of cp to out, if not NULL. Returns its
+   length. */
+static size_t tr39_decompose(const uint32_t cp, uint64_t *out) {
+  const uint16_t *p = tr39_nfd_list;
+  size_t n = cp < 0xC0 ? 0 : ARRAY_SIZE(tr39_nfd_list);
+  while (n > 0) {
+    const struct nfc_tr39 *mid = &tr39_nfc_list[p[n / 2]];
+    if (mid->c == cp) {
+      // only a is decomposed further
+      const size_t len = tr39_decompose(mid->a, out);
+      if (out)
+        out[len] = mid->b;
+      return len + 1;
+    } else if (mid->c < cp) {
+      p += n / 2 + 1;
+      n -= n / 2 + 1;
+    } else
+      n /= 2;
+  }
+  if (out)
+    *out = cp;
+  return 1;
+}
+
+/* Is the TR39 identifier not in NFC? With a character which may be
+   composed with the one before, or with marks which are not sorted by
+   their Canonical_Combining_Class. All other TR39 characters are
+   NFC_Quick_Check=Yes. */
+U8ID_LOCAL bool u8ident_tr39_need_normalize(const char *buf,
+                                            const int bufsz) {
+  char *s = (char *)buf;
+  const char *e = &buf[bufsz];
+  uint8_t prev_ccc = 0;
+  while (s < e && *s) {
+    uint32_t cp;
+    uint8_t ccc;
+    // Below U+300 are no marks, and nothing is composed with the one before
+    if ((unsigned char)*s < 0xCC) {
+      s++;
+      prev_ccc = 0;
+      continue;
+    }
+    if (!u8ident_next_cp(&s, e, &cp))
+      return false; // ill-formed, rejected by the check
+    if (tr39_maybe_composed(cp))
+      return true;
+    ccc = u8ident_tr39_ccc(cp);
+    if (ccc && ccc < prev_ccc)
+      return true;
+    prev_ccc = ccc;
+  }
+  return false;
+}
+
+static char *tr39_enc_utf8(char *d, const uint32_t cp) {
+  if (cp < 0x80) {
+    *d++ = (char)cp;
+  } else if (cp < 0x800) {
+    *d++ = (char)(0xC0 | cp >> 6);
+    *d++ = (char)(0x80 | (cp & 0x3F));
+  } else if (cp < 0x10000) {
+    *d++ = (char)(0xE0 | cp >> 12);
+    *d++ = (char)(0x80 | (cp >> 6 & 0x3F));
+    *d++ = (char)(0x80 | (cp & 0x3F));
+  } else {
+    *d++ = (char)(0xF0 | cp >> 18);
+    *d++ = (char)(0x80 | (cp >> 12 & 0x3F));
+    *d++ = (char)(0x80 | (cp >> 6 & 0x3F));
+    *d++ = (char)(0x80 | (cp & 0x3F));
+  }
+  return d;
+}
+
+/* The characters are stored with their Canonical_Combining_Class and their
+   position, to sort the marks by them. */
+#    define TR39_CP(x) (uint32_t)((x)&0x1FFFFF)
+#    define TR39_CCC(x) (uint8_t)((x) >> 53)
+
+static int tr39_cmp_ccc(const void *a, const void *b) {
+  const uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+  return x < y ? -1 : x > y;
+}
+
+/* The NFC of a TR39 identifier, as fresh string: only the TR39 characters
+   are decomposed, sorted and composed. NULL if ill-formed, or without
+   memory. SRC ends at SRCSZ bytes, or at its NUL. */
+U8ID_EXTERN char *u8ident_normalize(const char *src, int srcsz) {
+  char *s = (char *)src;
+  const char *e = &src[srcsz];
+  uint64_t *cps;
+  char *dest, *d;
+  uint32_t cp;
+  size_t n = 0, len = 0, starter = 0;
+  bool has_starter = false;
+  uint8_t last_ccc = 0;
+
+  while (s < e && *s) {
+    if (!u8ident_next_cp(&s, e, &cp))
+      return NULL;
+    n += tr39_decompose(cp, NULL);
+  }
+  cps = (uint64_t *)malloc((n + 1) * sizeof(*cps));
+  dest = (char *)malloc(4 * n + 1);
+  if (!cps || !dest) {
+    free(cps);
+    free(dest);
+    return NULL;
+  }
+  // the canonical decomposition
+  n = 0;
+  s = (char *)src;
+  while (s < e && *s && u8ident_next_cp(&s, e, &cp))
+    n += tr39_decompose(cp, &cps[n]);
+  // the canonical ordering of the marks
+  for (size_t i = 0; i < n; i++) {
+    if (cps[i] >= 0x300)
+      cps[i] |= (uint64_t)u8ident_tr39_ccc((uint32_t)cps[i]) << 53 |
+                (uint64_t)i << 21;
+  }
+  for (size_t i = 0, j; i < n; i = j) {
+    bool sorted = true;
+    j = i + 1;
+    if (!TR39_CCC(cps[i]))
+      continue;
+    for (; j < n && TR39_CCC(cps[j]); j++) {
+      if (TR39_CCC(cps[j]) < TR39_CCC(cps[j - 1]))
+        sorted = false;
+    }
+    if (!sorted)
+      qsort(&cps[i], j - i, sizeof(*cps), tr39_cmp_ccc);
+  }
+  // the canonical composition with the last starter, if not blocked by a
+  // mark between them
+  for (size_t i = 0; i < n; i++) {
+    const uint8_t ccc = TR39_CCC(cps[i]);
+    cp = TR39_CP(cps[i]);
+    if (has_starter && (len == starter + 1 || last_ccc < ccc)) {
+      const uint32_t c = tr39_compose((uint32_t)cps[starter], cp);
+      if (c) {
+        cps[starter] = c;
+        continue;
+      }
+    }
+    if (!ccc) {
+      starter = len;
+      has_starter = true;
+    }
+    last_ccc = ccc;
+    cps[len++] = cp;
+  }
+  d = dest;
+  for (size_t i = 0; i < len; i++)
+    d = tr39_enc_utf8(d, (uint32_t)cps[i]);
+  *d = '\0';
+  free(cps);
+  return dest;
+}
+#  endif
 #endif
 U8ID_LOCAL bool u8ident_is_bidi(const uint32_t cp) {
   return linear_search(cp, bidi_list, ARRAY_SIZE(bidi_list));
@@ -595,6 +794,23 @@ static inline int compar32(const void *a, const void *b) {
 U8ID_EXTERN bool u8ident_is_greek_latin_confus(const uint32_t cp) {
   return bsearch(&cp, greek_confus_list, ARRAY_SIZE(greek_confus_list),
                  sizeof(*greek_confus_list), compar32) != NULL;
+}
+
+/* A letter of the Greek alphabet without a Latin look-alike. An identifier
+   with one, and without a Latin letter, cannot be read as Latin: λόγος with
+   its ς. Not the letters with tonos or dialytika, nor the polytonic ones:
+   their base letter may have a Latin look-alike. */
+U8ID_LOCAL bool u8ident_is_greek_distinct(const uint32_t cp) {
+  return ((cp >= 0x391 && cp <= 0x3A9) || (cp >= 0x3B1 && cp <= 0x3C9)) &&
+         !u8ident_is_greek_latin_confus(cp);
+}
+
+/* A Latin letter which looks like an allowed Greek one, as o and the Greek
+   ο. Confusable in an identifier with Greek letters: Δo. */
+U8ID_LOCAL bool u8ident_is_latin_greek_confus(const uint32_t cp) {
+  return bsearch(&cp, latin_greek_confus_list,
+                 ARRAY_SIZE(latin_greek_confus_list),
+                 sizeof(*latin_greek_confus_list), compar32) != NULL;
 }
 
 #if defined HAVE_CONFUS
