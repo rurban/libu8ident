@@ -24,6 +24,10 @@
 
 `char *u8ident_normalize(const char *src, int srcsz);`
 
+`int u8ident_add_script_name(const char *name);`
+
+`int u8ident_script_by_name(const char *name);`
+
 The compiler API:
 
 `bool isTR39_start(uint32_t cp);`
@@ -94,6 +98,14 @@ if (!u8ident_has_script_ctx(SC_Latin, ctx))
 
 `u8ident_c.h` defines the Recommended scripts `SC_Common` .. `SC_Tibetan`,
 and `FIRST_EXCLUDED_SCRIPT`.
+
+`u8ident_script_by_name()` returns the script of the long or short Unicode
+script name or alias, as `"Old_Italic"`, `"Ital"`, or `"Qaac"` for
+Coptic; case, whitespace, `_` and `-` are ignored. -1 if unknown.
+`u8ident_script_name()` returns the long name of a script.
+`u8ident_add_script_name()` adds the script of such a name to the current
+context, or returns -1 if it is unknown or cannot be added, as
+`SC_Common`, `SC_Inherited` or a limited-use script.
 
 ## OPTIONS
 

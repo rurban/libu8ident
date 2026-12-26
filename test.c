@@ -1717,6 +1717,8 @@ void test_add_scripts(void) {
   const char *scripts = u8ident_existing_scripts(c);
   assert(scripts && !strcmp(scripts, "Greek, Braille, Old_Italic"));
   free((char *)scripts);
+  assert(u8ident_add_script_name("Hira") == 0); // short name
+  assert(u8ident_has_script(SC_Hiragana));
   assert(u8ident_add_script_name("Common") == -1);
   assert(u8ident_add_script_name("Adlam") == -1); // Limited_Use
   assert(u8ident_add_script_name("Klingon") == -1);
@@ -1724,6 +1726,27 @@ void test_add_scripts(void) {
   assert(u8ident_add_script_name("Greeks") == -1);
   assert(u8ident_add_script_name("") == -1);
   u8ident_free_ctx(c);
+
+  // every long name, and the short names and aliases
+  for (int i = 0; i <= LAST_SCRIPT; i++)
+    assert(u8ident_script_by_name(u8ident_script_name(i)) == i);
+  assert(u8ident_script_by_name("Grek") == SC_Greek);
+  assert(u8ident_script_by_name("latn") == SC_Latin);
+  assert(u8ident_script_by_name("Qaac") == SC_Coptic);
+  assert(u8ident_script_by_name("Copt") == SC_Coptic);
+  assert(u8ident_script_by_name("Zinh") == SC_Inherited);
+  assert(u8ident_script_by_name("Qaai") == SC_Inherited);
+  assert(u8ident_script_by_name("Zyyy") == SC_Common);
+  assert(u8ident_script_by_name("Zzzz") == SC_Unknown);
+  assert(u8ident_script_by_name(" Old\tNorth-Arabian ") == SC_Old_North_Arabian);
+  assert(!strcmp(u8ident_script_name(u8ident_script_by_name("Nkoo")), "Nko"));
+  assert(u8ident_script_by_name("Hrkt") == -1); // Katakana_Or_Hiragana
+  assert(u8ident_script_name(u8ident_script_by_name("Hrkt")) == NULL);
+  assert(u8ident_script_by_name("Gree") == -1);
+  assert(u8ident_script_by_name("G") == -1);
+  assert(u8ident_script_by_name("Gr\xc3\xa9k") == -1); // non-ASCII
+  assert(u8ident_script_by_name("NyiakengPuachueHmongXX") == -1); // too long
+  assert(u8ident_script_by_name("") == -1);
 }
 
 #if defined(HAVE_CONFUS) && !defined(U8ID_PROFILE_TR39) && U8ID_TR31 != 3

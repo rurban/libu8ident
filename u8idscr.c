@@ -28,6 +28,7 @@
 #endif
 #include "u8id_gc.h"
 #include "scripts.h"
+#include "scnames.h"
 #ifndef HAVE_CROARING
 // optional. default: disabled
 #  ifdef HAVE_CONFUS
@@ -855,36 +856,32 @@ U8ID_EXTERN int u8ident_add_script(uint8_t scr) {
   return u8ident_add_script_ctx(scr, c);
 }
 
-// UAX44-LM3 loose matching: ignore case, whitespace, '_' and '-'.
-static bool script_name_eq(const char *name, const char *sc) {
-  for (;;) {
-    while (*name == ' ' || *name == '_' || *name == '-' ||
-           (*name >= '\t' && *name <= '\r'))
-      name++;
-    while (*sc == '_')
-      sc++;
-    char a = *name, b = *sc;
-    if (a >= 'A' && a <= 'Z')
-      a += 'a' - 'A';
-    if (b >= 'A' && b <= 'Z')
-      b += 'a' - 'A';
-    if (a != b)
-      return false;
-    if (!a)
-      return true;
-    name++;
-    sc++;
+/* The script of the long or short Unicode script name or alias, as
+   "Old_Italic", "Ital", or "Qaac" for Coptic. UAX44-LM3 loose matching:
+   case, whitespace, '_' and '-' are ignored. -1 if unknown. A gperf
+   lookup in scnames.h. */
+U8ID_EXTERN int u8ident_script_by_name(const char *name) {
+  char key[U8ID_SC_MAX_WORD_LENGTH];
+  size_t len = 0;
+  for (; *name; name++) {
+    char c = *name;
+    if (c == ' ' || c == '_' || c == '-' || (c >= '\t' && c <= '\r'))
+      continue;
+    // the gperf tables are 7-bit only
+    if (len == sizeof(key) || (unsigned char)c >= 0x80)
+      return -1;
+    key[len++] = (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
   }
+  const struct u8id_sc_name *sc = u8id_sc_lookup(key, len);
+  return sc ? sc->sc : -1;
 }
 
-/* Adds the script by its long Unicode name to the current context, as
-   u8ident_add_script. Case, spaces, '_' and '-' are ignored: "Old Italic"
-   is Old_Italic. -1 if the name is unknown, or the script cannot be added. */
+/* Adds the script by its long or short Unicode name to the current
+   context, as u8ident_add_script. See u8ident_script_by_name. -1 if the
+   name is unknown, or the script cannot be added. */
 U8ID_EXTERN int u8ident_add_script_name(const char *name) {
-  for (int scr = 0; scr <= LAST_SCRIPT; scr++)
-    if (script_name_eq(name, all_scripts[scr]))
-      return u8ident_add_script((uint8_t)scr);
-  return -1;
+  const int scr = u8ident_script_by_name(name);
+  return scr < 0 ? -1 : u8ident_add_script((uint8_t)scr);
 }
 
 /* Deletes the context generated with `u8ident_new_ctx`, and only this one.

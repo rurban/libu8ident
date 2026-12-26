@@ -59,7 +59,7 @@ endif
 HDRS =  u8id_gc.h scripts.h confus.h u8id_private.h u8idscr.h u8idroar.h \
 	un8ifcan.h un8ifcmb.h un8ifcmp.h un8ifcpt.h un8ifexc.h hangul.h \
 	confus_croar.h mark.h medial.h unic11.h unitr39.h scripts16.h gconfus.h htable.h \
-	u8idcasefold.h
+	u8idcasefold.h scnames.h
 TEXTS = texts/amharic-1.txt       texts/farsi-1.txt      texts/kannada-1.txt    texts/punjabi-1.txt \
 	texts/arabic-1.txt        texts/georgian-1.txt   texts/khmer-1.txt      texts/scots-gaelic-1.txt \
 	texts/armenian-1.txt      texts/greek-1.txt      texts/korean-1.txt     texts/sinhala-1.txt \
@@ -81,7 +81,7 @@ TEXTS = texts/amharic-1.txt       texts/farsi-1.txt      texts/kannada-1.txt    
 	texts/bidi-sec-1.py	  texts/homo-sec-1.js	 texts/homo-sec-1.py    texts/norm-sec-1.py \
 	texts/norm-sec-1.cperl	  texts/norm-sec-1.raku
 
-EXTRA_DIST = mkscripts.pl mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
+EXTRA_DIST = mkscripts.pl scnames.gperf mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
         mkgc.pl mkmedial.pl mkcasefold.pl \
 	mk-tr39-amalgam.pl makefile.gnu \
 	$(HDRS) $(doc_DATA) \
@@ -95,8 +95,8 @@ EXTRA_DIST = mkscripts.pl mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
 	$(AM_V_CC)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.o$$||'`;\
 	$(COMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -E -P -o $@ $<
 
-# one run writes both: a two-target rule would run it twice with make -j
-$(srcdir)/scripts16.h: $(srcdir)/scripts.h
+# one run writes all three: a multi-target rule would run it for each with make -j
+$(srcdir)/scripts16.h $(srcdir)/scnames.h: $(srcdir)/scripts.h
 $(srcdir)/scripts.h: $(srcdir)/mkscripts.pl
 	cd $(srcdir) && $(PERL) mkscripts.pl
 $(srcdir)/confus.h: $(srcdir)/mkconfus.pl # confusables.txt
@@ -124,7 +124,7 @@ else
 	-copy /y c11-all.h unitr39.h $(srcdir)/
 endif
 
-$(srcdir)/u8ident-tr39.c: $(srcdir)/u8idscr.c $(srcdir)/mk-tr39-amalgam.pl
+$(srcdir)/u8ident-tr39.c: $(srcdir)/u8idscr.c $(srcdir)/mk-tr39-amalgam.pl $(srcdir)/scnames.h
 	$(PERL) $(srcdir)/mk-tr39-amalgam.pl $(srcdir) >$@
 
 # emacs flymake-mode
