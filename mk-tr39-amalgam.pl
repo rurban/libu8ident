@@ -57,6 +57,8 @@ print <<'PREAMBLE';
 #  define U8ID_EXTERN
 #  define U8ID_LOCAL
 #endif
+/* The compiler API of u8ident_c.h, internal in libu8ident */
+#define U8ID_C_EXTERN U8ID_EXTERN
 
 #if __GNUC__ >= 3
 #  define likely(expr)   __builtin_expect((long)((expr) != 0), 1)
@@ -330,7 +332,7 @@ for my $line (@src) {
     }
 
     # ── Track isTR39_cont to inject pointer wrappers after it ────────────────
-    if ($tr39cont == 0 && $line =~ /^U8ID_LOCAL bool isTR39_cont\b/) {
+    if ($tr39cont == 0 && $line =~ /^U8ID_C_EXTERN bool isTR39_cont\b/) {
         $tr39cont = 1;
     } elsif ($tr39cont == 1 && $line =~ /^\}/) {
         $tr39cont = 2;

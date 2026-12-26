@@ -1,6 +1,18 @@
 libu8ident NEWS -- history of user-visible changes.  -*-indented-text-*-
 Copyright (C) 2022, 2026 Reini Urban
 
+libu8ident 0.8 - unreleased
+
+libu8ident_c exports and u8ident_c.h declares the compiler API for
+  lexers with their own fast paths: isTR39_start, isTR39_cont,
+  u8ident_tr39_need_normalize, u8ident_normalize, u8ident_ctx,
+  u8ident_begin_ctx, u8ident_has_script_ctx and u8ident_add_script_ctx,
+  and the Recommended scripts SC_Common .. SC_Tibetan. Compilers like
+  rcc can link it, instead of including u8ident-tr39.c.
+u8ident_c.h: struct ctx_t is opaque, its old layout was wrong.
+  U8ID_PROFILE_1 is 1 as in the library, and U8ID_EOK_WARN_CONFUS and
+  U8ID_EOK_NORM_WARN_CONFUS were added.
+
 libu8ident 0.7 - 2026-12-26
 
 Contexts are now a set, not a stack: u8ident_set_ctx and u8ident_free_ctx

@@ -22,6 +22,24 @@
 
 `void u8ident_free(void);`
 
+`char *u8ident_normalize(const char *src, int srcsz);`
+
+The compiler API:
+
+`bool isTR39_start(uint32_t cp);`
+
+`bool isTR39_cont(uint32_t cp);`
+
+`bool u8ident_tr39_need_normalize(const char *buf, const int len);`
+
+`struct ctx_t *u8ident_ctx(void);`
+
+`void u8ident_begin_ctx(struct ctx_t *ctx);`
+
+`bool u8ident_has_script_ctx(uint8_t scr, const struct ctx_t *ctx);`
+
+`int u8ident_add_script_ctx(uint8_t scr, struct ctx_t *ctx);`
+
 ## DESCRIPTION
 
 **libu8ident_c** is a stripped-down variant of **libu8ident**(3) for C and
@@ -49,6 +67,33 @@ changed if the identifier needed no normalization, so initialize it with
 
 The library consists of a single source file and public header.  No
 private headers or external dependencies are needed.
+
+## COMPILER API
+
+For lexers with their own fast paths, as for pure ASCII identifiers.
+
+`isTR39_start()` and `isTR39_cont()` check only the TR39 identifier
+character set, not the script mixing nor the marks: the identifier still
+needs `u8ident_check_buf()`.  `u8ident_tr39_need_normalize()` tells if a
+TR39 identifier is not in NFC, then `u8ident_normalize()` returns its NFC,
+a fresh string which the caller must free.
+
+`u8ident_ctx()` returns the current context, an opaque `struct ctx_t`.
+Before an identifier which is not checked by `u8ident_check_buf()`, call
+`u8ident_begin_ctx()`: it forgets the scripts of a rejected identifier.
+`u8ident_add_script_ctx()` adds a script to the context without checking
+the mix, and returns -1 with `SC_Common`, `SC_Inherited`, a limited-use
+script, or out of memory.  E.g. for a pure ASCII identifier:
+
+```c
+struct ctx_t *ctx = u8ident_ctx();
+u8ident_begin_ctx(ctx);
+if (!u8ident_has_script_ctx(SC_Latin, ctx))
+  u8ident_add_script_ctx(SC_Latin, ctx);
+```
+
+`u8ident_c.h` defines the Recommended scripts `SC_Common` .. `SC_Tibetan`,
+and `FIRST_EXCLUDED_SCRIPT`.
 
 ## OPTIONS
 

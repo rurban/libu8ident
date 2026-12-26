@@ -222,6 +222,10 @@ struct ctx_t {
    with this file's profile-specific #define. */
 #include <u8ident.h>
 
+/* The compiler API of u8ident_c.h: exported by the libu8ident_c amalgam,
+   where mk-tr39-amalgam.pl defines it as U8ID_EXTERN, internal here. */
+#define U8ID_C_EXTERN U8ID_LOCAL
+
 U8ID_LOCAL enum u8id_norm u8ident_norm(void);
 U8ID_LOCAL enum u8id_profile u8ident_profile(void);
 U8ID_LOCAL enum u8id_options u8ident_tr31(void);

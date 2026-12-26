@@ -26,6 +26,8 @@
 #  define U8ID_EXTERN
 #  define U8ID_LOCAL
 #endif
+/* The compiler API of u8ident_c.h, internal in libu8ident */
+#define U8ID_C_EXTERN U8ID_EXTERN
 
 #if __GNUC__ >= 3
 #  define likely(expr)   __builtin_expect((long)((expr) != 0), 1)
@@ -1287,7 +1289,7 @@ static void ctx_set_flags(struct ctx_t *c, const uint8_t scr) {
 /* Before the check of an identifier. Only the scripts of valid identifiers
    are remembered: if the last identifier was rejected, its scripts were
    only kept for `u8ident_existing_scripts`, and are forgotten now. */
-U8ID_LOCAL void u8ident_begin_ctx(struct ctx_t *c) {
+U8ID_C_EXTERN void u8ident_begin_ctx(struct ctx_t *c) {
   if (unlikely(c->is_failed)) {
     const uint8_t *u8p;
     if (c->count > U8ID_SCR_TRESH && c->ok_count <= U8ID_SCR_TRESH) {
@@ -1334,7 +1336,7 @@ U8ID_EXTERN u8id_ctx_t u8ident_new_ctx(void) {
   return i;
 }
 
-U8ID_LOCAL struct ctx_t *u8ident_ctx(void);
+U8ID_C_EXTERN struct ctx_t *u8ident_ctx(void);
 
 /* Create a deep copy of the current context.  Useful when you need to
    check the same identifier against different profiles without losing
@@ -1377,10 +1379,11 @@ U8ID_EXTERN int u8ident_set_ctx(u8id_ctx_t i) {
 }
 
 /* The current context */
-U8ID_LOCAL struct ctx_t *u8ident_ctx(void) { return &ctxp[i_ctx]; }
+U8ID_C_EXTERN struct ctx_t *u8ident_ctx(void) { return &ctxp[i_ctx]; }
 
 // search in linear vector of scripts per ctx
-U8ID_LOCAL bool u8ident_has_script_ctx(const uint8_t scr, const struct ctx_t *c) {
+U8ID_C_EXTERN bool u8ident_has_script_ctx(const uint8_t scr,
+                                          const struct ctx_t *c) {
   if (!c->count)
     return false;
   const uint8_t *u8p = (c->count > 8) ? c->u8p : c->scr8;
@@ -1395,7 +1398,7 @@ U8ID_LOCAL bool u8ident_has_script(const uint8_t scr) {
   return u8ident_has_script_ctx(scr, u8ident_ctx());
 }
 
-U8ID_LOCAL int u8ident_add_script_ctx(const uint8_t scr, struct ctx_t *c) {
+U8ID_C_EXTERN int u8ident_add_script_ctx(const uint8_t scr, struct ctx_t *c) {
   if (scr < 2 || scr >= FIRST_LIMITED_USE_SCRIPT)
     return -1;
   const unsigned i = c->count;
@@ -1720,8 +1723,8 @@ static size_t tr39_decompose(const uint32_t cp, uint64_t *out) {
    composed with the one before, or with marks which are not sorted by
    their Canonical_Combining_Class. All other TR39 characters are
    NFC_Quick_Check=Yes. */
-U8ID_LOCAL bool u8ident_tr39_need_normalize(const char *buf,
-                                            const int bufsz) {
+U8ID_C_EXTERN bool u8ident_tr39_need_normalize(const char *buf,
+                                               const int bufsz) {
   char *s = (char *)buf;
   const char *e = &buf[bufsz];
   uint8_t prev_ccc = 0;
@@ -1867,13 +1870,13 @@ U8ID_LOCAL bool isASCII_cont(const uint32_t cp) {
   return range_bool_search(cp, ascii_cont_list, ARRAY_SIZE(ascii_cont_list));
 }
 // Note: This includes 0..9 already
-U8ID_LOCAL bool isTR39_start(const uint32_t cp) {
+U8ID_C_EXTERN bool isTR39_start(const uint32_t cp) {
   return binary_search(cp, (char *)tr39_start_list, ARRAY_SIZE(tr39_start_list),
                        sizeof(*tr39_start_list))
              ? true
              : false;
 }
-U8ID_LOCAL bool isTR39_cont(const uint32_t cp) {
+U8ID_C_EXTERN bool isTR39_cont(const uint32_t cp) {
   return binary_search(cp, (char *)tr39_cont_list, ARRAY_SIZE(tr39_cont_list),
                        sizeof(*tr39_cont_list))
              ? true
