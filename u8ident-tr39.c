@@ -3611,49 +3611,31 @@ unsigned u8ident_maxlength(void) { return s_maxlen; }
 
 /* ---- UTF-8 helpers ---- */
 
-typedef struct {
-  uint8_t mask;
-  uint8_t lead;
-  uint32_t beg;
-  uint32_t end;
-  int bits_stored;
-} _utf_t;
-
-static const _utf_t *utf[] = {
-    [0] = &(_utf_t){0x3f, 0x80, 0,       0,        6},
-    [1] = &(_utf_t){0x7f, 0x00, 0000,    0177,     7},
-    [2] = &(_utf_t){0x1f, 0xc0, 0200,    03777,    5},
-    [3] = &(_utf_t){0x0f, 0xe0, 04000,   0177777,  4},
-    [4] = &(_utf_t){0x07, 0xf0, 0200000, 04177777, 3},
-    &(_utf_t){0},
-};
-
-static int utf8_len(const unsigned char ch) {
-  int len = 0;
-  for (_utf_t **u = (_utf_t **)utf; *u; ++u) {
-    if ((ch & ~(*u)->mask) == (*u)->lead)
-      break;
-    ++len;
-  }
-  return len;
-}
-
+/* Decodes the UTF-8 sequence at *strp and advances past it. EILSEQ and 0
+   for an invalid lead byte, without advancing. */
 U8ID_LOCAL uint32_t dec_utf8(char **strp) {
-  const unsigned char *str = (const unsigned char *)*strp;
-  int bytes = utf8_len(*str);
-  int shift;
+  const unsigned char *s = (const unsigned char *)*strp;
   uint32_t cp;
-  if (bytes > 4) {
+  int n;
+  if (s[0] < 0x80) {
+    *strp += 1;
+    return s[0];
+  } else if ((s[0] & 0xE0) == 0xC0) {
+    cp = s[0] & 0x1F;
+    n = 1;
+  } else if ((s[0] & 0xF0) == 0xE0) {
+    cp = s[0] & 0x0F;
+    n = 2;
+  } else if ((s[0] & 0xF8) == 0xF0) {
+    cp = s[0] & 0x07;
+    n = 3;
+  } else {
     errno = EILSEQ;
     return 0;
   }
-  shift = utf[0]->bits_stored * (bytes - 1);
-  cp = (*str++ & utf[bytes]->mask) << shift;
-  for (int i = 1; i < bytes; ++i, ++str) {
-    shift -= utf[0]->bits_stored;
-    cp |= (*str & utf[0]->mask) << shift;
-  }
-  *strp = (char *)str;
+  for (int i = 1; i <= n; i++)
+    cp = (cp << 6) | (s[i] & 0x3F);
+  *strp += n + 1;
   return cp;
 }
 

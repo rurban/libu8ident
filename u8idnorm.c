@@ -66,115 +66,76 @@ unsigned u8ident_maxlength(void);
 
 #if U8ID_TR31 != 3 /* != TR39: dec_utf8 and u8ident_normalize provided by u8ident.c */
 
-// UTF-8 helpers
-
-/* from https://rosettacode.org/wiki/UTF-8_encode_and_decode#C
-   taken from the safeclib
- */
-typedef struct {
-  uint8_t mask;    /* char data will be bitwise AND with this */
-  uint8_t lead;    /* start bytes of current char in utf-8 encoded character */
-  uint32_t beg;    /* beginning of codepoint range */
-  uint32_t end;    /* end of codepoint range */
-  int bits_stored; /* number of bits from the codepoint that fits in char */
-} _utf_t;
-
-static const _utf_t *utf[] = {
-    // clang-format off
-  /*             mask                 lead                beg      end    bits */
-  [0] = &(_utf_t){0x3f/*0b00111111*/, 0x80/*0b10000000*/, 0,       0,        6},
-  [1] = &(_utf_t){0x7f/*0b01111111*/, 0x00/*0b00000000*/, 0000,    0177,     7},
-  [2] = &(_utf_t){0x1f/*0b00011111*/, 0xc0/*0b11000000*/, 0200,    03777,    5},
-  [3] = &(_utf_t){0x0f/*0b00001111*/, 0xe0/*0b11100000*/, 04000,   0177777,  4},
-  [4] = &(_utf_t){0x07/*0b00000111*/, 0xf0/*0b11110000*/, 0200000, 04177777, 3},
-  &(_utf_t){0},
-    // clang-format on
-};
-
-static int utf8_len(const unsigned char ch) {
-  int len = 0;
-  for (_utf_t **u = (_utf_t **)utf; *u; ++u) {
-    if ((ch & ~(*u)->mask) == (*u)->lead) {
-      break;
-    }
-    ++len;
-  }
-#if 0 /* error handled in caller */
-    if (len > 4) { /* Malformed leading byte */
-        // "illegal UTF-8 character" EILSEQ
-    }
-#endif
-  return len;
-}
-
-static int cp_len(const uint32_t cp) {
-  int len = 0;
-  for (_utf_t **u = (_utf_t **)utf; *u; ++u) {
-    if ((cp >= (*u)->beg) && (cp <= (*u)->end)) {
-      break;
-    }
-    ++len;
-  }
-#if 0 /* error handled in caller */
-    if (len > 4) { /* Malformed leading byte */
-        // "illegal UTF-8 character" EILSEQ
-    }
-#endif
-  return len;
-}
-
-/* convert utf8 to unicode codepoint (to_cp) */
+/* Decodes the UTF-8 sequence at *strp to its codepoint and advances *strp
+   past it. The lead byte gives the length, the continuation bytes are not
+   validated. A continuation or 0xF8-0xFF lead byte sets errno to EILSEQ
+   and returns 0, without advancing. */
 U8ID_LOCAL uint32_t dec_utf8(char **strp) {
-  const unsigned char *str = (const unsigned char *)*strp;
-  int bytes = utf8_len(*str);
-  int shift;
+  const unsigned char *s = (const unsigned char *)*strp;
   uint32_t cp;
-
-  if (bytes > 4) {
+  int n;
+  if (s[0] < 0x80) {
+    *strp += 1;
+    return s[0];
+  } else if ((s[0] & 0xE0) == 0xC0) {
+    cp = s[0] & 0x1F;
+    n = 1;
+  } else if ((s[0] & 0xF0) == 0xE0) {
+    cp = s[0] & 0x0F;
+    n = 2;
+  } else if ((s[0] & 0xF8) == 0xF0) {
+    cp = s[0] & 0x07;
+    n = 3;
+  } else {
     errno = EILSEQ;
     return 0;
   }
-  shift = utf[0]->bits_stored * (bytes - 1);
-  assert(shift >= 0);
-  cp = (*str++ & utf[bytes]->mask) << shift;
-  for (int i = 1; i < bytes; ++i, ++str) {
-    shift -= utf[0]->bits_stored;
-    assert(shift >= 0);
-    cp |= (*str & utf[0]->mask) << shift;
-  }
-  *strp = (char *)str;
+  for (int i = 1; i <= n; i++)
+    cp = (cp << 6) | (s[i] & 0x3F);
+  *strp += n + 1;
   return cp;
 }
 #endif /* U8ID_TR31 != 3: dec_utf8 */
 
 /* convert unicode codepoint to utf8 (to_utf8) */
 #if U8ID_TR31 != 3 /* != TR39 */
-U8ID_LOCAL char *enc_utf8(char *dest, size_t *lenp, const uint32_t cp) {
-  if (cp > _UNICODE_MAX) {
-    errno = EILSEQ;
-    *lenp = 0;
-    return NULL;
-  }
-  const int bytes = cp_len(cp);
+/* The length of the UTF-8 encoding of CP. */
+static inline int cp_len(const uint32_t cp) {
+  return cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+}
 
-  if (bytes > 4) {
+/* Encodes CP as NUL-terminated UTF-8 into DEST, which needs 5 bytes, and
+   sets *lenp to its length without the NUL. Above U+10FFFF it sets errno to
+   EILSEQ and returns NULL. */
+U8ID_LOCAL char *enc_utf8(char *dest, size_t *lenp, const uint32_t cp) {
+  unsigned char *d = (unsigned char *)dest;
+  size_t n;
+  if (cp < 0x80) {
+    d[0] = (unsigned char)cp;
+    n = 1;
+  } else if (cp < 0x800) {
+    d[0] = (unsigned char)(0xC0 | (cp >> 6));
+    d[1] = (unsigned char)(0x80 | (cp & 0x3F));
+    n = 2;
+  } else if (cp < 0x10000) {
+    d[0] = (unsigned char)(0xE0 | (cp >> 12));
+    d[1] = (unsigned char)(0x80 | ((cp >> 6) & 0x3F));
+    d[2] = (unsigned char)(0x80 | (cp & 0x3F));
+    n = 3;
+  } else if (cp <= _UNICODE_MAX) {
+    d[0] = (unsigned char)(0xF0 | (cp >> 18));
+    d[1] = (unsigned char)(0x80 | ((cp >> 12) & 0x3F));
+    d[2] = (unsigned char)(0x80 | ((cp >> 6) & 0x3F));
+    d[3] = (unsigned char)(0x80 | (cp & 0x3F));
+    n = 4;
+  } else {
     errno = EILSEQ;
     *lenp = 0;
     return NULL;
-  } else {
-    int shift = utf[0]->bits_stored * (bytes - 1);
-    assert(shift >= 0);
-    dest[0] = (cp >> shift & utf[bytes]->mask) | utf[bytes]->lead;
-    shift -= utf[0]->bits_stored;
-    for (int i = 1; i < bytes; ++i) {
-      assert(shift >= 0);
-      dest[i] = (cp >> shift & utf[0]->mask) | utf[0]->lead;
-      shift -= utf[0]->bits_stored;
-    }
-    *lenp = bytes;
-    dest[bytes] = '\0';
-    return dest;
   }
+  d[n] = '\0';
+  *lenp = n;
+  return dest;
 }
 
 static inline int _bsearch_casefold(const void *ptr1, const void *ptr2) {
