@@ -1,4 +1,5 @@
 libu8ident_c.so.2 libu8ident-c2 #MINVER#
+* Build-Depends-Package: libu8ident-dev
  isTR39_cont@Base 0.8
  isTR39_start@Base 0.8
  u8ident_add_script@Base 0.8

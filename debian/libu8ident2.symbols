@@ -1,4 +1,5 @@
 libu8ident.so.2 libu8ident2 #MINVER#
+* Build-Depends-Package: libu8ident-dev
  u8ident_add_script@Base 0.8
  u8ident_add_script_name@Base 0.8
  u8ident_check@Base 0.8
