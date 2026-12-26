@@ -846,4 +846,4 @@ GPL-2.0 or later. See the LICENSE file.
 
 ## AUTHOR
 
-Reini Urban <rurban@cpan.org> 2021-2022
+Reini Urban <reini.urban@gmail.com> 2021-2022

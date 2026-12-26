@@ -244,7 +244,7 @@ static void usage(int exitcode) {
   puts("\nSEE ALSO:");
   puts("  u8ident.3");
   puts("\nAUTHOR:");
-  puts("  Reini Urban <rurban@cpan.org>");
+  puts("  Reini Urban <reini.urban@gmail.com>");
   exit(exitcode);
 }
 

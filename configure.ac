@@ -1,5 +1,5 @@
 # configure.ac - Process with autoconf to produce a configure script
-# (C) 2021-2022,2025  Reini Urban <rurban@cpan.org>
+# (C) 2021-2022,2025  Reini Urban <reini.urban@gmail.com>
 # See LICENSE
 AC_PREREQ([2.69])
 AC_INIT([libu8ident],

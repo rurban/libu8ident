@@ -19,7 +19,7 @@ static void usage(int exitcode) {
   puts("\nSEE ALSO:");
   puts("  u8idlint.1");
   puts("\nAUTHOR:");
-  puts("  Reini Urban <rurban@cpan.org>");
+  puts("  Reini Urban <reini.urban@gmail.com>");
   exit(exitcode);
 }
 

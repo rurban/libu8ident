@@ -360,7 +360,7 @@ endif()
 # make package
 # make package_source (only after distclean or git clean -dxf)
 set(CPACK_PACKAGE_VENDOR "Reini Urban")
-set(CPACK_PACKAGE_CONTACT "rurban@cpan.org")
+set(CPACK_PACKAGE_CONTACT "reini.urban@gmail.com")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Check unicode TR39 security guidelines for identifiers")
 # else CPack names the packages with its default version 0.1.1
 if(PACKAGE_VERSION)
