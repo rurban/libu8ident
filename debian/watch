@@ -1,0 +1,3 @@
+version=4
+https://github.com/rurban/libu8ident/releases \
+  .*/download/@ANY_VERSION@/libu8ident-@ANY_VERSION@@ARCHIVE_EXT@

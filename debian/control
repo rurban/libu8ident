@@ -1,0 +1,61 @@
+Source: libu8ident
+Section: libs
+Priority: optional
+Maintainer: Reini Urban <reini.urban@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               gperf,
+               libunistring-dev,
+               perl,
+               unicode-data (>= 18.0.0),
+               unifdef,
+Standards-Version: 4.7.2
+Homepage: https://github.com/rurban/libu8ident
+Vcs-Git: https://salsa.debian.org/rurban/libu8ident.git
+Vcs-Browser: https://salsa.debian.org/rurban/libu8ident
+Rules-Requires-Root: no
+
+Package: libu8ident2
+Architecture: any
+Multi-Arch: same
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: check Unicode security guidelines for identifiers
+ Checks identifiers for the Unicode security guidelines TR31 and TR39,
+ with all the TR39 mixed-script profiles, the TR31 identifier character
+ sets, and the Unicode normalizations. For parsers of programming
+ languages, file systems, user names and the like.
+ .
+ This package contains libu8ident, the configurable library with all
+ profiles.
+
+Package: libu8ident-c2
+Architecture: any
+Multi-Arch: same
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: TR39 Unicode identifier security checks for C/C++ compilers
+ Checks identifiers for the Unicode security guidelines TR31 and TR39.
+ .
+ This package contains libu8ident_c, a small and fast variant of
+ libu8ident for C and C++ compilers: TR39 profile 4, NFC, the TR39
+ identifier characters, with a compiler API for lexers.
+
+Package: libu8ident-dev
+Section: libdevel
+Architecture: any
+Multi-Arch: same
+Depends: libu8ident-c2 (= ${binary:Version}),
+         libu8ident2 (= ${binary:Version}),
+         ${misc:Depends},
+Description: development files for libu8ident and libu8ident_c
+ Checks identifiers for the Unicode security guidelines TR31 and TR39.
+ .
+ This package contains the headers, the static libraries, the pkg-config
+ files and the manual pages of libu8ident and libu8ident_c.
+
+Package: u8idlint
+Section: devel
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: check source files for Unicode identifier security issues
+ u8idlint checks the identifiers in source files and texts for the
+ Unicode security guidelines TR31 and TR39: mixed scripts, confusables,
+ bidi and normalization attacks.

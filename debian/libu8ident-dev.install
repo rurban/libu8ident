@@ -1,0 +1,10 @@
+usr/include/u8ident.h
+usr/include/u8ident_c.h
+usr/lib/*/libu8ident.a
+usr/lib/*/libu8ident.so
+usr/lib/*/libu8ident_c.a
+usr/lib/*/libu8ident_c.so
+usr/lib/*/pkgconfig/libu8ident.pc
+usr/lib/*/pkgconfig/libu8ident_c.pc
+usr/share/man/man3/u8ident.3
+usr/share/man/man3/u8ident_c.3

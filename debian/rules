@@ -1,0 +1,34 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+# unicode-data
+UCD_DIR ?= /usr/share/unicode
+
+# The tables generated from the Unicode data, restored by clean
+TABLES = scripts.h scripts16.h scnames.gperf scnames.h mark.h medial.h \
+	 u8id_gc.h u8idcasefold.h un8ifcan.h un8ifcmb.h un8ifcmp.h \
+	 un8ifcpt.h un8ifexc.h confus.h confus_croar.h gconfus.h.in gconfus.h \
+	 unitr39.h u8ident-tr39.c include/u8ident.h
+
+%:
+	dh $@
+
+# Regenerate the tables from Debian's unicode-data, and the UTS #39
+# security files of the upstream tarball. mkscripts.pl fails if their
+# Unicode versions differ.
+execute_before_dh_auto_build:
+	[ -e debian/tables.tar ] || tar cf debian/tables.tar $(wildcard $(TABLES))
+	$(MAKE) regen-ucd UCD_DIR=$(UCD_DIR)
+
+# The Makefile has a test program, so dh_auto_test would only build it
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) check VERBOSE=1
+endif
+
+execute_after_dh_auto_install:
+	rm -rf debian/tmp/usr/share/libu8ident
+	rm -f debian/tmp/usr/lib/*/*.la
+
+execute_after_dh_auto_clean:
+	if [ -e debian/tables.tar ]; then tar xf debian/tables.tar && rm debian/tables.tar; fi
+	rm -f doc/appendix-h.md c11-all.h
