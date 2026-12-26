@@ -8,7 +8,7 @@ WARN_CFLAGS = @WARN_CFLAGS@
 CROARING_PATH = @CROARING_PATH@
 AM_CFLAGS = -I$(srcdir)/include -I$(builddir) -I$(srcdir) $(WARN_CFLAGS)
 lib_LTLIBRARIES = libu8ident.la libu8ident_c.la
-include_HEADERS = include/u8ident.h
+include_HEADERS = include/u8ident.h u8ident_c.h
 c_sources = $(srcdir)/u8ident.c $(srcdir)/u8idnorm.c $(srcdir)/u8idscr.c $(srcdir)/u8idroar.c
 libu8ident_la_SOURCES = u8ident.c u8idnorm.c u8idscr.c
 if HAVE_CONFUS
@@ -81,7 +81,7 @@ TEXTS = texts/amharic-1.txt       texts/farsi-1.txt      texts/kannada-1.txt    
 
 EXTRA_DIST = mkscripts.pl mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
         mkgc.pl mkmedial.pl mkcasefold.pl \
-	mk-tr39-amalgam.pl makefile.gnu u8ident_c.h \
+	mk-tr39-amalgam.pl makefile.gnu \
 	$(HDRS) $(doc_DATA) \
 	$(TEXTS) texts/result.lst u8idlint.test version.test mkroar.c m4/ax_gcc_builtin.m4
 
