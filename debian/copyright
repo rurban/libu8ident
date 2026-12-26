@@ -32,6 +32,13 @@ Comment: Test inputs from the Trojan Source examples,
  https://trojansource.codes/ and https://github.com/nickboucher/trojan-source
  after C/commenting-out.c, C/stretched-string.c and C/early-return.c.
 
+Files: texts/homo-sec-1.js
+Copyright: 2021 Certitude Consulting GmbH
+License: Certitude-example
+Comment: The homoglyph example of "The Invisible JavaScript Backdoor" by
+ Wolfgang Ettlinger, https://certitude.consulting/en/blog/invisible-backdoor
+ Only a test input, not installed.
+
 Files: texts/*-1.txt
 Copyright: 1948 United Nations
 License: UDHR
@@ -157,6 +164,10 @@ License: MIT
  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+License: Certitude-example
+ A 12 line proof of concept, quoted from the blog post for the test suite
+ with attribution. The post grants no explicit license.
 
 License: UDHR
  The Universal Declaration of Human Rights and its translations by the

@@ -39,5 +39,10 @@ are after the Trojan Source examples, https://github.com/nickboucher/trojan-sour
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
+The test input texts/homo-sec-1.js is the homoglyph example from "The
+Invisible JavaScript Backdoor" by Wolfgang Ettlinger, Certitude Consulting
+GmbH, 9 November 2021,
+https://certitude.consulting/en/blog/invisible-backdoor
+
 The texts/*-1.txt test inputs are Article 1 of the Universal Declaration of
 Human Rights in its translations, which may be freely reproduced.
