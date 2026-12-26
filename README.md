@@ -447,7 +447,7 @@ is unknown or cannot be added, 0 otherwise.
 Lookup the script byte/index for the long or short Unicode script name
 or alias from PropertyValueAliases.txt, as `"Old_Italic"`, `"Ital"`, or
 `"Qaac"` for Coptic. Case, whitespace, `_` and `-` are ignored
-(UAX44-LM3 loose matching). Returns -1 if unknown. The short name
+(UAX44-LM3 loose matching). Returns -1 if unknown or NULL. The short name
 converts to the long name with
 `u8ident_script_name(u8ident_script_by_name(name))`, which is NULL if
 unknown.

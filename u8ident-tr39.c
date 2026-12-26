@@ -3467,11 +3467,13 @@ U8ID_EXTERN int u8ident_add_script(uint8_t scr) {
 
 /* The script of the long or short Unicode script name or alias, as
    "Old_Italic", "Ital", or "Qaac" for Coptic. UAX44-LM3 loose matching:
-   case, whitespace, '_' and '-' are ignored. -1 if unknown. A gperf
-   lookup in scnames.h. */
+   case, whitespace, '_' and '-' are ignored. -1 if unknown or NULL. A
+   gperf lookup in scnames.h. */
 U8ID_EXTERN int u8ident_script_by_name(const char *name) {
   char key[U8ID_SC_MAX_WORD_LENGTH];
   size_t len = 0;
+  if (!name)
+    return -1;
   for (; *name; name++) {
     char c = *name;
     if (c == ' ' || c == '_' || c == '-' || (c >= '\t' && c <= '\r'))

@@ -1753,6 +1753,8 @@ void test_add_scripts(void) {
   assert(u8ident_script_by_name("Gr\xc3\xa9k") == -1); // non-ASCII
   assert(u8ident_script_by_name("NyiakengPuachueHmongXX") == -1); // too long
   assert(u8ident_script_by_name("") == -1);
+  assert(u8ident_script_by_name(NULL) == -1);
+  assert(u8ident_add_script_name(NULL) == -1);
 }
 
 #if defined(HAVE_CONFUS) && !defined(U8ID_PROFILE_TR39) && U8ID_TR31 != 3

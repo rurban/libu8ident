@@ -108,7 +108,7 @@ extern int u8ident_add_script(uint8_t script);
 extern int u8ident_add_script_name(const char *name);
 /* The script of the long or short Unicode script name or alias, as
    "Old_Italic", "Ital" or "Qaac" for Coptic. Case, whitespace, '_' and '-'
-   are ignored. -1 if unknown. Short to long name:
+   are ignored. -1 if unknown or NULL. Short to long name:
    u8ident_script_name(u8ident_script_by_name(name)), NULL if unknown. */
 extern int u8ident_script_by_name(const char *name);
 extern int u8ident_free_ctx(u8id_ctx_t ctx);
