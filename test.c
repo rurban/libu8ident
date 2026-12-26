@@ -1750,12 +1750,13 @@ void test_confus(void) {
     const uint32_t cp = confusables[i];
     if (cp > 0x7C) { // skip the latin confusables: 0 1 I ` |
       ret = u8ident_check((const uint8_t *)enc_utf8(buf, &len, cp), NULL);
-      if (ret == U8ID_EOK || ret == U8ID_EOK_NORM) {
+      // The normalized identifier is checked: with U8ID_EOK_NORM the
+      // confusable is gone, as U+BA to o with NFKC.
+      if (ret == U8ID_EOK) {
         printf("ERROR U+%X not detected as confusable, but %s\n", cp,
                u8ident_errstr(ret));
       }
-      assert(ret == U8ID_EOK_WARN_CONFUS || ret < 0 ||
-             ret == U8ID_EOK_NORM_WARN_CONFUS);
+      assert(ret != U8ID_EOK);
     }
   }
 #  if defined(HAVE_CROARING) && !defined(U8ID_PROFILE_TR39)
