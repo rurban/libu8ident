@@ -1717,6 +1717,12 @@ void test_add_scripts(void) {
   const char *scripts = u8ident_existing_scripts(c);
   assert(scripts && !strcmp(scripts, "Greek, Braille, Old_Italic"));
   free((char *)scripts);
+  // a set: the uint8_t count must not wrap and overwrite the scripts
+  for (int i = 0; i < 300; i++)
+    assert(u8ident_add_script_ctx(SC_Greek, u8ident_ctx()) == 0);
+  scripts = u8ident_existing_scripts(c);
+  assert(scripts && !strcmp(scripts, "Greek, Braille, Old_Italic"));
+  free((char *)scripts);
   assert(u8ident_add_script_name("Hira") == 0); // short name
   assert(u8ident_has_script(SC_Hiragana));
   assert(u8ident_add_script_name("Common") == -1);

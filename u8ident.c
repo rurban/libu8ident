@@ -529,8 +529,7 @@ static enum u8id_errors u8ident_check_buf_impl(struct ctx_t *ctx,
     goto next;
 
   add: // all scripts are allowed
-    if (!u8ident_has_script_ctx(scr, ctx))
-      u8ident_add_script_ctx(scr, ctx);
+    u8ident_add_script_ctx(scr, ctx);
     if (!is_mark)
       basesc = scr;
 

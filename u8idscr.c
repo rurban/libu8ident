@@ -212,9 +212,13 @@ U8ID_LOCAL bool u8ident_has_script(const uint8_t scr) {
   return u8ident_has_script_ctx(scr, u8ident_ctx());
 }
 
+/* The scripts of the context are a set: adding a script again changes
+   nothing. */
 U8ID_C_EXTERN int u8ident_add_script_ctx(const uint8_t scr, struct ctx_t *c) {
   if (scr < 2 || scr >= FIRST_LIMITED_USE_SCRIPT)
     return -1;
+  if (u8ident_has_script_ctx(scr, c))
+    return 0;
   const unsigned i = c->count;
   if (likely(i < U8ID_SCR_TRESH)) {
     c->scr8[i] = scr;
@@ -851,8 +855,6 @@ U8ID_EXTERN const char *u8ident_failed_script_name(const u8id_ctx_t i) {
 U8ID_EXTERN int u8ident_add_script(uint8_t scr) {
   struct ctx_t *c = u8ident_ctx();
   u8ident_begin_ctx(c);
-  if (u8ident_has_script_ctx(scr, c))
-    return 0;
   return u8ident_add_script_ctx(scr, c);
 }
 
