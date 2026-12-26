@@ -1706,6 +1706,24 @@ void test_add_scripts(void) {
     assert(u8ident_has_script_ctx(i, ctx));
   }
   u8ident_free_ctx(c);
+
+  c = u8ident_new_ctx();
+  assert(u8ident_add_script_name("Greek") == 0);
+  assert(u8ident_has_script(SC_Greek));
+  assert(u8ident_add_script_name("braille") == 0); // Excluded
+  assert(u8ident_has_script(SC_Braille));
+  assert(u8ident_add_script_name("old italic") == 0); // Old_Italic
+  assert(u8ident_add_script_name("OLD-ITALIC") == 0); // only once
+  const char *scripts = u8ident_existing_scripts(c);
+  assert(scripts && !strcmp(scripts, "Greek, Braille, Old_Italic"));
+  free((char *)scripts);
+  assert(u8ident_add_script_name("Common") == -1);
+  assert(u8ident_add_script_name("Adlam") == -1); // Limited_Use
+  assert(u8ident_add_script_name("Klingon") == -1);
+  assert(u8ident_add_script_name("Gree") == -1);
+  assert(u8ident_add_script_name("Greeks") == -1);
+  assert(u8ident_add_script_name("") == -1);
+  u8ident_free_ctx(c);
 }
 
 #if defined(HAVE_CONFUS) && !defined(U8ID_PROFILE_TR39) && U8ID_TR31 != 3

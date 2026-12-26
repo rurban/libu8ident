@@ -138,7 +138,11 @@ U8ID_EXTERN int u8ident_set_ctx(u8id_ctx_t ctx);
    Osage Saurashtra Sundanese Syloti_Nagri Syriac Tai_Le Tai_Tham
    Tai_Viet Tifinagh Vai Wancho Yi Unknown
 
-   All others need to be added with u8ident_add_script_name().
+   All others need to be added with u8ident_add_script_name() or
+   u8ident_add_script(). The Limited_Use scripts cannot be added.
+   u8ident_add_script_name takes the long Unicode script name, case,
+   spaces, '_' and '-' are ignored. Both return -1 if the script is
+   unknown or cannot be added, 0 otherwise.
 */
 U8ID_EXTERN int u8ident_add_script_name(const char *name);
 U8ID_EXTERN int u8ident_add_script(uint8_t script);

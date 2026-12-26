@@ -438,6 +438,10 @@ Creates a deep copy of the current context.
 Adds the script to the context, if it's known or declared
 beforehand. Such as `use utf8 "Greek";` in cperl, or a
 `#pragma unicode Braille` in some C to add some Excluded scripts.
+`u8ident_add_script_name` takes the long Unicode script name, as
+`"Old_Italic"`; case, spaces, `_` and `-` are ignored. The
+Limited_Use scripts cannot be added. Both return -1 if the script is
+unknown or cannot be added, 0 otherwise.
 
 `int u8ident_free_ctx (u8id_ctx_t ctx)`
 

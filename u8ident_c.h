@@ -103,6 +103,9 @@ extern u8id_ctx_t u8ident_new_ctx(void);
 extern int u8ident_set_ctx(u8id_ctx_t ctx);
 extern u8id_ctx_t u8ident_copy_ctx(void);
 extern int u8ident_add_script(uint8_t script);
+/* The long Unicode script name, as "Greek" or "Old_Italic". Case, spaces,
+   '_' and '-' are ignored. -1 if it is unknown or cannot be added. */
+extern int u8ident_add_script_name(const char *name);
 extern int u8ident_free_ctx(u8id_ctx_t ctx);
 extern void u8ident_free(void);
 /* Checks the identifier in its NFC. Errors are < 0.

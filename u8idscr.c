@@ -850,7 +850,41 @@ U8ID_EXTERN const char *u8ident_failed_script_name(const u8id_ctx_t i) {
 U8ID_EXTERN int u8ident_add_script(uint8_t scr) {
   struct ctx_t *c = u8ident_ctx();
   u8ident_begin_ctx(c);
+  if (u8ident_has_script_ctx(scr, c))
+    return 0;
   return u8ident_add_script_ctx(scr, c);
+}
+
+// UAX44-LM3 loose matching: ignore case, whitespace, '_' and '-'.
+static bool script_name_eq(const char *name, const char *sc) {
+  for (;;) {
+    while (*name == ' ' || *name == '_' || *name == '-' ||
+           (*name >= '\t' && *name <= '\r'))
+      name++;
+    while (*sc == '_')
+      sc++;
+    char a = *name, b = *sc;
+    if (a >= 'A' && a <= 'Z')
+      a += 'a' - 'A';
+    if (b >= 'A' && b <= 'Z')
+      b += 'a' - 'A';
+    if (a != b)
+      return false;
+    if (!a)
+      return true;
+    name++;
+    sc++;
+  }
+}
+
+/* Adds the script by its long Unicode name to the current context, as
+   u8ident_add_script. Case, spaces, '_' and '-' are ignored: "Old Italic"
+   is Old_Italic. -1 if the name is unknown, or the script cannot be added. */
+U8ID_EXTERN int u8ident_add_script_name(const char *name) {
+  for (int scr = 0; scr <= LAST_SCRIPT; scr++)
+    if (script_name_eq(name, all_scripts[scr]))
+      return u8ident_add_script((uint8_t)scr);
+  return -1;
 }
 
 /* Deletes the context generated with `u8ident_new_ctx`, and only this one.

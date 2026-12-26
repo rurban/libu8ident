@@ -15,6 +15,10 @@ u8ident_c.h: struct ctx_t is opaque, its old layout was wrong.
 The shared libraries export only their API, not the internal tables and
   functions anymore. u8ident_is_greek_latin_confus is declared in both
   headers, u8ident_set_maxlength in u8ident_c.h.
+Implemented u8ident_add_script_name, which was only declared. It takes
+  the long Unicode script name, loosely matched: "old italic" is
+  Old_Italic. Also in libu8ident_c.
+u8ident_add_script does not add a script twice to the context.
 
 libu8ident 0.7 - 2026-12-26
 

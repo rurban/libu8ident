@@ -728,7 +728,6 @@ const struct sc nonxid_script_list[] = {
 };
 
 const struct scx scx_list[] = {
-    // clang-format off
     {0x00B7, 0x00B7, GC_Po, "\x21\x29\x2c\x33\x35\x0a\x38\x3b\x39\x0b\x0f\x02\x4d\x4e\x64\x77"},	// Avst Cari Copt Dupl Elba Geor Glag Gong Goth Grek Hani Latn Lydi Mahj Perm Shaw
     {0x02BC, 0x02BC, GC_Lm, "\x05\x07\x08\x02\x9c\x1d\x88"},	// Beng Cyrl Deva Latn Lisu Thai Toto
     {0x02C7, 0x02C7, GC_Lm, "\x06\x02"},	// Bopo Latn                     
@@ -907,7 +906,6 @@ const struct scx scx_list[] = {
     {0x1BCA0, 0x1BCA3, GC_Cf, "\x33"},	// Dupl                           (Default_Ignorable)
     {0x1D360, 0x1D371, GC_No, "\x0f"},	// Hani                           (Not_XID)
     {0x1F250, 0x1F251, GC_So, "\x0f"},	// Hani                           (Not_NFKC)
-    // clang-format on
 };
 
 const char *const all_scripts[] = {
@@ -1968,7 +1966,41 @@ U8ID_EXTERN const char *u8ident_failed_script_name(const u8id_ctx_t i) {
 U8ID_EXTERN int u8ident_add_script(uint8_t scr) {
   struct ctx_t *c = u8ident_ctx();
   u8ident_begin_ctx(c);
+  if (u8ident_has_script_ctx(scr, c))
+    return 0;
   return u8ident_add_script_ctx(scr, c);
+}
+
+// UAX44-LM3 loose matching: ignore case, whitespace, '_' and '-'.
+static bool script_name_eq(const char *name, const char *sc) {
+  for (;;) {
+    while (*name == ' ' || *name == '_' || *name == '-' ||
+           (*name >= '\t' && *name <= '\r'))
+      name++;
+    while (*sc == '_')
+      sc++;
+    char a = *name, b = *sc;
+    if (a >= 'A' && a <= 'Z')
+      a += 'a' - 'A';
+    if (b >= 'A' && b <= 'Z')
+      b += 'a' - 'A';
+    if (a != b)
+      return false;
+    if (!a)
+      return true;
+    name++;
+    sc++;
+  }
+}
+
+/* Adds the script by its long Unicode name to the current context, as
+   u8ident_add_script. Case, spaces, '_' and '-' are ignored: "Old Italic"
+   is Old_Italic. -1 if the name is unknown, or the script cannot be added. */
+U8ID_EXTERN int u8ident_add_script_name(const char *name) {
+  for (int scr = 0; scr <= LAST_SCRIPT; scr++)
+    if (script_name_eq(name, all_scripts[scr]))
+      return u8ident_add_script((uint8_t)scr);
+  return -1;
 }
 
 /* Deletes the context generated with `u8ident_new_ctx`, and only this one.
