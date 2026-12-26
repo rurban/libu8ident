@@ -47,7 +47,13 @@ my $exc_h = "un8ifexc.h"; # NFC Composite exclusions, Singletons, ...
 my $cmp_h = "un8ifcmp.h"; # NFC Canonical Composition lists
 
 for my $u ($ucd, $dnp) {
-    system("wget -N https://www.unicode.org/Public/UNIDATA/$u");
+    # UCD_DIR: the UCD files, as /usr/share/unicode. Else the current
+    # directory, or downloaded.
+    if ($ENV{UCD_DIR} && -e "$ENV{UCD_DIR}/$u") {
+        $u = "$ENV{UCD_DIR}/$u";
+        next;
+    }
+    system("wget -N https://www.unicode.org/Public/UNIDATA/$u") unless -e $u;
     -e $u or die "Cannot download or find $u\n";
 }
 

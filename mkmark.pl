@@ -8,6 +8,8 @@
 use strict;
 use Config;
 my $ucd = "UnicodeData.txt";
+# UCD_DIR: the UCD files, as /usr/share/unicode. Else the current directory.
+$ucd = "$ENV{UCD_DIR}/$ucd" if $ENV{UCD_DIR} && -e "$ENV{UCD_DIR}/$ucd";
 my $mark_h = "mark.h";
 if (!-e $ucd) {
   system("wget -N https://www.unicode.org/Public/UNIDATA/$ucd");

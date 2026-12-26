@@ -58,9 +58,6 @@ CRoaring/
 /PropertyValueAliases.txt
 /DerivedCoreProperties*.txt
 /DerivedNormalizationProps*.txt
-/IdentifierType.txt
-/IdentifierStatus.txt
-/confusables.txt
 /UnicodeData*.txt
 /CaseFolding.txt
 Unicode-Normalize

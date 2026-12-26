@@ -84,6 +84,7 @@ TEXTS = texts/amharic-1.txt       texts/farsi-1.txt      texts/kannada-1.txt    
 EXTRA_DIST = mkscripts.pl scnames.gperf mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
         mkgc.pl mkmedial.pl mkcasefold.pl \
 	mk-tr39-amalgam.pl makefile.gnu \
+	IdentifierStatus.txt IdentifierType.txt confusables.txt \
 	$(HDRS) $(doc_DATA) \
 	$(TEXTS) texts/result.lst u8idlint.test version.test mkroar.c m4/ax_gcc_builtin.m4
 
@@ -219,7 +220,21 @@ regen-c-patch: doc/$(DCURCXX).md doc/$(NCURC).md
 
 regen-all: regen-scripts regen-norm regen-confus regen-man $(doc_DATA) doc/$(DCURCXX).html doc/$(DCURCXX).html
 
-.PHONY: regen-all regen-scripts regen-norm regen-confus check-asan check-norm scan-build man \
+# Regenerate all tables from the Unicode data files, without downloads.
+# With UCD_DIR=/usr/share/unicode (Debian unicode-data) the UCD files are
+# read from there. The security files IdentifierStatus.txt,
+# IdentifierType.txt and confusables.txt are always in srcdir.
+# Needs perl, gperf and unifdef.
+regen-ucd:
+	cd $(srcdir) && for p in mkmark mkmedial mkgc mkcasefold mknorm mkscripts; do \
+	  UCD_DIR="$(UCD_DIR)" $(PERL) $$p.pl || exit 1; done
+	cd $(srcdir) && UCD_DIR="$(UCD_DIR)" $(PERL) mkconfus.pl -c
+	$(MAKE) $(AM_MAKEFLAGS) $(srcdir)/gconfus.h mktr39$(EXEEXT)
+	UCD_DIR="$(UCD_DIR)" ./mktr39$(EXEEXT)
+	if [ "$(srcdir)" != "." ]; then mv -f c11-all.h unitr39.h $(srcdir)/; fi
+	$(PERL) $(srcdir)/mk-tr39-amalgam.pl $(srcdir) >$(srcdir)/u8ident-tr39.c
+
+.PHONY: regen-all regen-scripts regen-norm regen-confus regen-ucd check-asan check-norm scan-build man \
 	pkg docs patch-c-doc regen-c-patch docker-html docker-pdf
 
 EXTRA_PROGRAMS = mktr39 test test-texts example test_c test_texts_c example_c

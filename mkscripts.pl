@@ -37,6 +37,36 @@ my $corep = "DerivedCoreProperties.txt";
 my $idtype = "IdentifierType.txt";
 my $idstat = "IdentifierStatus.txt";
 my $confus = "confusables.txt";
+# UCD_DIR: the UCD files, as /usr/share/unicode. Else the current directory.
+# The security files IdentifierType.txt, IdentifierStatus.txt and
+# confusables.txt are no UCD files, they are in the current directory.
+for ($scn, $scxn, $pva, $corep, $normp) {
+  $_ = "$ENV{UCD_DIR}/$_" if $ENV{UCD_DIR} && -e "$ENV{UCD_DIR}/$_";
+}
+
+# The UCD files, as Debian's unicode-data with UCD_DIR, must be the Unicode
+# version of the distributed security files.
+sub ucd_file_version {
+  my $f = shift;
+  open my $fh, "<", $f or return;
+  while (my $l = <$fh>) {
+    return $1 if $l =~ /^# \S+-(\d+\.\d+\.\d+)\.txt/
+              || $l =~ /^# Version: (\d+\.\d+\.\d+)/;
+    last if $. > 20;
+  }
+  return;
+}
+{
+  my %v;
+  for my $f ($scn, $scxn, $pva, $corep, $normp, $idtype, $idstat, $confus) {
+    my $v = ucd_file_version($f) or next;
+    push @{ $v{$v} }, $f;
+  }
+  die "Unicode version mismatch of the data files:\n"
+    . join("", map { "  $_: @{$v{$_}}\n" } sort keys %v)
+    . "Use UCD_DIR with the Unicode version of the security files.\n"
+    if keys %v > 1;
+}
 for ($scn, $scxn, $pva, $corep, $normp) {
   if (!-e $_) {
     system("wget -N https://www.unicode.org/Public/UNIDATA/$_");

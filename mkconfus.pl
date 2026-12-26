@@ -20,6 +20,12 @@ use B 'cstring';
 use Unicode::Normalize;
 
 my $confus = "confusables.txt";
+# UCD_DIR: the UCD files, as /usr/share/unicode. Else the current directory.
+# confusables.txt is no UCD file, it is never there.
+my ($ucd, $dnp) = ("UnicodeData.txt", "DerivedNormalizationProps.txt");
+for ($ucd, $dnp) {
+  $_ = "$ENV{UCD_DIR}/$_" if $ENV{UCD_DIR} && -e "$ENV{UCD_DIR}/$_";
+}
 for ($confus) {
   if (!-e $_) {
     system("wget -N https://www.unicode.org/Public/security/latest/$_");
@@ -72,15 +78,14 @@ close $CONF;
 # or Č = C + U+30C -> C + U+306.
 my (%canon, %nfc_no, %src);
 $src{$_->[0]} = $_ for @CONF;
-open my $UCD, "<", "UnicodeData.txt" or die "UnicodeData.txt $!";
+open my $UCD, "<", $ucd or die "$ucd $!";
 while (<$UCD>) {
   my @f = split /;/;
   $canon{hex $f[0]} = [map { hex } split ' ', $f[5]]
     if $f[5] ne '' && $f[5] !~ /^</;
 }
 close $UCD;
-open my $DNP, "<", "DerivedNormalizationProps.txt"
-  or die "DerivedNormalizationProps.txt $!";
+open my $DNP, "<", $dnp or die "$dnp $!";
 while (<$DNP>) {
   next unless /^([0-9A-F]{4,5})(?:\.\.([0-9A-F]{4,5}))?\s+; NFC_QC; N/;
   $nfc_no{$_} = 1 for hex($1) .. hex($2 // $1);

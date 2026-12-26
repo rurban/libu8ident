@@ -71,8 +71,21 @@ static struct local_scx {
 } local_scx_list[MAX_LOCAL_SCX];
 static int local_scx_count = 0;
 
+// UCD_DIR: the UCD files, as /usr/share/unicode. Else the current directory.
+static FILE *ucd_fopen(const char *name) {
+  const char *dir = getenv("UCD_DIR");
+  if (dir && *dir) {
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", dir, name);
+    FILE *fp = fopen(path, "r");
+    if (fp)
+      return fp;
+  }
+  return fopen(name, "r");
+}
+
 static int read_pva(void) {
-  FILE *fp = fopen("PropertyValueAliases.txt", "r");
+  FILE *fp = ucd_fopen("PropertyValueAliases.txt");
   if (!fp) {
     fprintf(stderr, "Cannot open PropertyValueAliases.txt\n");
     return -1;
@@ -111,7 +124,7 @@ static int script_name_to_enum(const char *name) {
 }
 
 static int read_scx(void) {
-  FILE *fp = fopen("ScriptExtensions.txt", "r");
+  FILE *fp = ucd_fopen("ScriptExtensions.txt");
   if (!fp) {
     fprintf(stderr, "Cannot open ScriptExtensions.txt\n");
     return -1;
@@ -229,7 +242,7 @@ static int cmp_nfd(const void *p1, const void *p2) {
 // UnicodeData.txt. Only the ones which NFC composes again, the Primary
 // Composites: not the Composition Exclusions. Sorted by b, a.
 static int read_nfc(void) {
-  FILE *fp = fopen("UnicodeData.txt", "r");
+  FILE *fp = ucd_fopen("UnicodeData.txt");
   char line[512];
   if (!fp) {
     fprintf(stderr, "Cannot open UnicodeData.txt\n");

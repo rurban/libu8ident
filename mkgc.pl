@@ -11,6 +11,8 @@ use utf8;
 
 my $gc_h = "u8id_gc.h";
 my $ucd = "UnicodeData.txt";
+# UCD_DIR: the UCD files, as /usr/share/unicode. Else the current directory.
+$ucd = "$ENV{UCD_DIR}/$ucd" if $ENV{UCD_DIR} && -e "$ENV{UCD_DIR}/$ucd";
 if (!-e $ucd) {
   system("wget -N https://www.unicode.org/Public/UNIDATA/$ucd");
   if (!-e $ucd && -e $gc_h) {
