@@ -244,6 +244,16 @@ else
 fi
 AC_SUBST(WARN_CFLAGS)
 
+# The shared libraries export only the U8ID_EXTERN API. Windows dllexport
+# does that already.
+case $host_os in
+  mingw*|cygwin*|msys*) ;;
+  *) if test x$ac_cv_c_compiler_gnu = xyes; then
+       VISIBILITY_CFLAGS="-fvisibility=hidden"
+     fi ;;
+esac
+AC_SUBST(VISIBILITY_CFLAGS)
+
 dnl optional for packaging or maintainance
 AC_CHECK_TOOLS([WGET], [wget2 wget])
 # dnf install rubygem-ronn-ng

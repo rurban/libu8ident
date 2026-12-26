@@ -181,8 +181,10 @@ if(MSVC)
 endif(MSVC)
 #set_target_properties(${libu8ident_HEADERS} PROPERTIES PUBLIC_HEADER)
 set_target_properties(u8ident PROPERTIES PUBLIC_HEADER include/u8ident.h)
-# keep in sync with LIBU8IDENT_SO_VERSION 2:0:0 in configure.ac
-set_target_properties(u8ident PROPERTIES VERSION 2.0.0 SOVERSION 2)
+# keep in sync with LIBU8IDENT_SO_VERSION 3:0:1 in configure.ac.
+# Export only the U8ID_EXTERN API.
+set_target_properties(u8ident PROPERTIES VERSION 2.1.0 SOVERSION 2
+  C_VISIBILITY_PRESET hidden)
 if (U8ID_NORM)
   set_target_properties(u8ident u8ident_static PROPERTIES
     COMPILE_DEFINITIONS U8ID_NORM=${U8ID_NORM})
@@ -226,7 +228,7 @@ add_library(u8ident_c SHARED
   ${private_HEADERS})
 
 set_target_properties(u8ident_c PROPERTIES PUBLIC_HEADER u8ident_c.h
-  VERSION 2.0.0 SOVERSION 2)
+  VERSION 2.1.0 SOVERSION 2 C_VISIBILITY_PRESET hidden)
 
 target_include_directories(u8ident_c PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

@@ -97,6 +97,8 @@ struct ctx_t;
 
 extern int u8ident_init(enum u8id_profile profile, enum u8id_norm norm,
                         unsigned options);
+/* maxlength of an identifier. Default: 1024. */
+extern void u8ident_set_maxlength(unsigned maxlen);
 extern u8id_ctx_t u8ident_new_ctx(void);
 extern int u8ident_set_ctx(u8id_ctx_t ctx);
 extern u8id_ctx_t u8ident_copy_ctx(void);
@@ -117,6 +119,8 @@ extern const char *u8ident_failed_script_name(const u8id_ctx_t ctx);
 extern const char *u8ident_existing_scripts(const u8id_ctx_t ctx);
 extern uint8_t u8ident_get_script(const uint32_t cp);
 extern const char *u8ident_script_name(const int scr);
+/* Is the Greek letter cp confusable with a Latin letter? */
+extern bool u8ident_is_greek_latin_confus(const uint32_t cp);
 /* The NFC of src, a fresh string to be freed by the caller. */
 extern char *u8ident_normalize(const char *src, int srcsz);
 

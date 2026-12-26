@@ -12,6 +12,9 @@ libu8ident_c exports and u8ident_c.h declares the compiler API for
 u8ident_c.h: struct ctx_t is opaque, its old layout was wrong.
   U8ID_PROFILE_1 is 1 as in the library, and U8ID_EOK_WARN_CONFUS and
   U8ID_EOK_NORM_WARN_CONFUS were added.
+The shared libraries export only their API, not the internal tables and
+  functions anymore. u8ident_is_greek_latin_confus is declared in both
+  headers, u8ident_set_maxlength in u8ident_c.h.
 
 libu8ident 0.7 - 2026-12-26
 

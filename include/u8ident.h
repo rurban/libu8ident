@@ -145,6 +145,8 @@ U8ID_EXTERN int u8ident_add_script(uint8_t script);
 
 U8ID_EXTERN uint8_t u8ident_get_script(const uint32_t cp);
 U8ID_EXTERN const char *u8ident_script_name(const int scr);
+/* Is the Greek letter cp confusable with a Latin letter? */
+U8ID_EXTERN bool u8ident_is_greek_latin_confus(const uint32_t cp);
 
 /* Deletes the context generated with `u8ident_new_ctx`, and only this one.
    Returns -1 if there is no such context. Deleting the current context
