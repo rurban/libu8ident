@@ -83,8 +83,8 @@ TEXTS = texts/amharic-1.txt       texts/farsi-1.txt      texts/kannada-1.txt    
 
 EXTRA_DIST = mkscripts.pl scnames.gperf mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
         mkgc.pl mkmedial.pl mkcasefold.pl \
-	mk-tr39-amalgam.pl makefile.gnu \
-	IdentifierStatus.txt IdentifierType.txt confusables.txt \
+	mk-tr39-amalgam.pl makefile.gnu build-aux/git-version-gen \
+	IdentifierStatus.txt IdentifierType.txt confusables.txt gconfus.h.in \
 	$(HDRS) $(doc_DATA) \
 	$(TEXTS) texts/result.lst u8idlint.test version.test mkroar.c m4/ax_gcc_builtin.m4
 
@@ -360,8 +360,9 @@ scan-build: clean
 
 TODO: $(libu8ident_la_SOURCES) $(include_HEADERS) $(HDRS) README.md NOTICE LICENSE \
 		mkscripts.pl mktest-norm.pl makefile.gnu
-	git ls-tree -r --name-only HEAD|grep -v Makefile.am|grep -v makefile.gnu | xargs grep -n TODO > TODO
-	cat TODO
+	if test -e $(srcdir)/.git; then \
+	  cd $(srcdir) && git ls-tree -r --name-only HEAD|grep -v Makefile.am|grep -v makefile.gnu | xargs grep -n TODO > TODO; \
+	else touch $@; fi
 
 man: $(dist_man1_MANS) $(dist_man3_MANS)
 
@@ -390,8 +391,8 @@ CLEANFILES = test$(EXEEXT) test-texts$(EXEEXT) test-asan$(EXEEXT) test-profiles$
 	     test-norm-{NFKC,NFC,FCC,NFKD,NFD,FCD}$(EXEEXT) mkroar$(EXEEXT) perf$(EXEEXT) \
 	     texts.tst mktr39$(EXEEXT) example$(EXEEXT) \
 	     test_c$(EXEEXT) test_texts_c$(EXEEXT) example_c$(EXEEXT)
-DISTCLEANFILES = config.log u8ident.3 u8idlint.1 u8ident_c.3 $(html_DATA) \
-	     homo-sec-1.tst.rst test-texts.test doc/$(NCURC).pdf c11-all.h unitr39.h
+# not the distributed man pages, docs and generated headers
+DISTCLEANFILES = config.log homo-sec-1.tst.rst test-texts.test
 distclean-compile:
 	-rm -f *.tab.c
 	-rm -rf .deps

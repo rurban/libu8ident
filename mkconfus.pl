@@ -225,24 +225,14 @@ EOF
 close $H1;
 chmod 0444, $ofile1;
 
-print "Create serialized roaring bitmaps:\n";
-my $arg = $c ? "confus" : "";
-if ($^O =~ /Win32/) {
-  system($Config{cc}." mkroar.c -I. -o mkroar.exe");
-  if ($c) {
-    system("mkroar.exe", $arg);
-  } else {
-    system("mkroar.exe");
-  }
-  # ignore vms for now
-} else {
-  system($Config{cc}." mkroar.c -I. -o mkroar");
-  if ($c) {
-    system("./mkroar", $arg);
-  } else {
-    system("./mkroar");
-  }
+# The *_croar.h headers need CRoaring's roaring.c. Without, keep them.
+my $mkroar = $^O =~ /Win32/ ? "mkroar.exe" : "./mkroar";
+if (system($Config{cc}." mkroar.c -I. -o $mkroar") != 0) {
+  warn "mkroar.c needs roaring.c, the *_croar.h headers are not updated\n";
+  exit;
 }
+print "Create serialized roaring bitmaps:\n";
+system($mkroar, $c ? ("confus") : ()) == 0 or die "$mkroar failed\n";
 print "\n";
 # allowed not optimized. stayed with 816 array
 # confus optimized from 8552 byte to 4731 byte (3 run-length encoded containers)

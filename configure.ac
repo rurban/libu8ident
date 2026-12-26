@@ -281,6 +281,8 @@ AC_CHECK_HEADERS([stdlib.h	\
                   libgen.h	\
                   uniwbrk.h     \
                   ])
+# only u8idlint needs libunistring, not the libraries: keep LIBS
+saved_LIBS="$LIBS"
 AC_SEARCH_LIBS([u8_wordbreaks],[unistring],
   [AC_DEFINE([HAVE_U8_WORDBREAKS], [1], [Define to 1 if you have the `u8_wordbreaks' function.])
    u8idlint_LIBS=$ac_cv_search_u8_wordbreaks
@@ -297,6 +299,7 @@ AC_SEARCH_LIBS([u8_wordbreaks],[unistring],
   else
     AC_MSG_WARN([libunistring for u8idlint not found])
   fi])
+LIBS="$saved_LIBS"
 AM_CONDITIONAL([HAVE_LIBUNISTRING], [test x$HAVE_U8_WORDBREAKS = x1])
 
 AC_MSG_NOTICE([Check typedefs, structures, and compiler characteristics])
