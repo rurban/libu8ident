@@ -140,7 +140,8 @@ clang-format:
 regen-man: $(bin_PROGRAMS)
 	-for p in $(dist_man1_MANS); do \
 	  base=`basename $$p .1`; \
-	  LC_ALL=C help2man -N -s1 -p $(PACKAGE_NAME) --manual "U8IDENT Manual $(VERSION)" -o $$p ./$$base$(EXEEXT); done
+	  LC_ALL=C help2man -N -s1 -p $(PACKAGE_NAME) --manual "U8IDENT Manual $(VERSION)" \
+	    -n "check source files for Unicode identifier security issues" -o $$p ./$$base$(EXEEXT); done
 
 regen-norm: un8ifcan.h
 	cd $(srcdir) && $(PERL) mknorm.pl
@@ -367,8 +368,10 @@ TODO: $(libu8ident_la_SOURCES) $(include_HEADERS) $(HDRS) README.md NOTICE LICEN
 man: $(dist_man1_MANS) $(dist_man3_MANS)
 
 RONN_ARGS=--roff --manual "u8ident Manual $(VERSION)" --organization=rurban/libu8ident
+# '\" t: man runs tbl for the tables. The README title has no section.
 u8ident.3: README.md
-	$(RONN) $(RONN_ARGS) < $< > $@
+	{ echo "'\\\" t"; $(RONN) $(RONN_ARGS) < $<; } | \
+	  sed 's/^\.TH "LIBU8IDENT" ""/.TH "LIBU8IDENT" "3"/' > $@
 u8ident_c.3: doc/u8ident_c.3.md
 	$(RONN) $(RONN_ARGS) < $< > $@
 

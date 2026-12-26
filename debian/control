@@ -1,18 +1,16 @@
 Source: libu8ident
 Section: libs
-Priority: optional
 Maintainer: Reini Urban <reini.urban@gmail.com>
-Build-Depends: debhelper-compat (= 13),
+Build-Depends: debhelper-compat (= 14),
                gperf,
                libunistring-dev,
                perl,
                unicode-data (>= 18.0.0),
                unifdef,
-Standards-Version: 4.7.2
+Standards-Version: 4.7.4
 Homepage: https://github.com/rurban/libu8ident
 Vcs-Git: https://salsa.debian.org/rurban/libu8ident.git
 Vcs-Browser: https://salsa.debian.org/rurban/libu8ident
-Rules-Requires-Root: no
 
 Package: libu8ident2
 Architecture: any

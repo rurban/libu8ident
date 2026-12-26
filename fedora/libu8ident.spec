@@ -1,5 +1,5 @@
 Name:           libu8ident
-Version:        0.7
+Version:        0.8
 Release:        1%{?dist}
 Summary:        Check Unicode security guidelines for identifiers
 
@@ -51,8 +51,6 @@ normalization attacks.
 %install
 %make_install
 find %{buildroot} -name '*.la' -delete
-# installed only since 0.8
-install -p -m 0644 u8ident_c.h %{buildroot}%{_includedir}/
 # the docs are packaged with %%doc and %%license
 rm -rf %{buildroot}%{_datadir}/%{name}
 
@@ -82,5 +80,9 @@ rm -rf %{buildroot}%{_datadir}/%{name}
 %{_mandir}/man1/u8idlint.1*
 
 %changelog
+* Sun Dec 27 2026 Reini Urban <reini.urban@gmail.com> - 0.8-1
+- Update to 0.8
+- u8ident_c.h is installed upstream
+
 * Sat Dec 26 2026 Reini Urban <reini.urban@gmail.com> - 0.7-1
 - Initial package

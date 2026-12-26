@@ -63,7 +63,7 @@ bidi overrides, not identifiers.
 
 ## Valid characters
 
-Each identifer must start with a _ID_Start_ and continue with a _ID_Continue_
+Each identifier must start with a _ID_Start_ and continue with a _ID_Continue_
 matcher. See [TR31](http://www.unicode.org/reports/tr31/). As perl regex:
 
      / (?[ ( \p{Word} & \p{XID_Start} ) + [_] ])
@@ -262,7 +262,7 @@ cmake `-DHAVE_CONFUS=ON` options.
 - `--with-tr31=ALLOWED,TR39,C23,ID,XID,C11,ALLUTF8,NONE`. Default: empty
   (select at run-time, ALLOWED is the default)
 
-  This hardcodes the identifer charset, which is normally defined by
+  This hardcodes the identifier charset, which is normally defined by
   the parser. If you trust the parser, set it to NONE or the charset used there.
   NONE disables the TR31 check.
   - **ALLOWED** sets the most secure
