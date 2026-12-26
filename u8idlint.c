@@ -2,10 +2,6 @@
    Copyright 2021, 2022 Reini Urban
    SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
 
-   Parts of the chibicc tokenizer.c was used:
-   Copyright 2020 Rui Ueyama
-   SPDX-License-Identifier: MIT
-
    Language agnostic unicode linter for unsafe utf-8 identifiers.
    Detects not recommended scripts, mixed scripts and missing normalizations.
    Knows about C, C++, py, pl, rb, p6, js, ...
