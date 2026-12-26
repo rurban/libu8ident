@@ -806,7 +806,9 @@ codepoint.
 Copyright (c) 2021,2022,2024 Reini Urban. All rights reserved.
 
 This software is dual-licensed under either the Apache-2.0 license or the
-GPL-2.0 or later. See the LICENSE file.
+GPL-2.0 or later. See the LICENSE and COPYING files. The tables generated
+from the Unicode data files are also under the Unicode License V3, see
+NOTICE.
 
 ## TODO
 

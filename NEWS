@@ -33,6 +33,11 @@ Build: the release tarball has the Unicode security data files
   all tables from a system UCD, as Debian's unicode-data, and fails if
   its Unicode version differs from the security files. mkscripts.pl does
   not race with make -j anymore. Debian packaging in debian/.
+Licensing: the UTF-8 decoder and encoder were rewritten, the old ones came
+  from Rosetta Code (GFDL). COPYING has the GPL-2.0 text for the
+  Apache-2.0 OR GPL-2.0-or-later dual license, NOTICE the Unicode License
+  V3 of the generated tables and the MIT notice of the Trojan Source test
+  inputs. u8idlint.c has no MIT licensed chibicc code.
 
 libu8ident 0.7 - 2026-12-26
 

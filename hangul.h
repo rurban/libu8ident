@@ -1,6 +1,7 @@
 /*
  * This file is built by cperl regen/regcharclass-safec.pl.
  * cp_high means only codepoints > 0xff
+ * SPDX-License-Identifier: Unicode-3.0
  */
 
 #ifndef H_HANGUL

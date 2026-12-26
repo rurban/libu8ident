@@ -6,9 +6,9 @@
 # Creates the five header files un8ifcan.h un8ifcpt.h un8ifcmb.h
 # un8ifexc.h un8ifcmp.h used by u8idnorm.c.
 #
-# This is a standalone port of Unicode::Normalize's mkheader script
-# (see ~/Perl/Unicode-Normalize/mkheader, run with "-ind -std"), but
-# without depending on perl's bundled unicore/*.pl tables: the
+# Written from scratch, producing the table format of the mkheader script
+# of perl's Unicode::Normalize (run with "-ind -std"), but without
+# depending on perl's bundled unicore/*.pl tables: the
 # Canonical_Combining_Class, Decomposition_Mapping and
 # Full_Composition_Exclusion properties are parsed directly from the
 # downloaded Unicode Character Database files

@@ -3,11 +3,9 @@ Version:        0.8
 Release:        1%{?dist}
 Summary:        Check Unicode security guidelines for identifiers
 
-# Apache-2.0: the library
-# Unicode-3.0: the generated tables from the Unicode Character Database
-# GPL-1.0-or-later OR Artistic-1.0-Perl: normalization tables from
-#   perl Unicode::Normalize (un8if*.h)
-License:        Apache-2.0 AND Unicode-3.0 AND (GPL-1.0-or-later OR Artistic-1.0-Perl)
+# Apache-2.0 OR GPL-2.0-or-later: the library and u8idlint
+# Unicode-3.0: the tables generated from the Unicode Character Database
+License:        (Apache-2.0 OR GPL-2.0-or-later) AND Unicode-3.0
 URL:            https://github.com/rurban/libu8ident
 Source0:        %{url}/releases/download/%{version}/%{name}-%{version}.tar.xz
 
@@ -58,7 +56,7 @@ rm -rf %{buildroot}%{_datadir}/%{name}
 %make_build check
 
 %files
-%license LICENSE NOTICE
+%license LICENSE COPYING NOTICE
 %doc README.md NEWS
 %{_libdir}/libu8ident.so.2{,.*}
 %{_libdir}/libu8ident_c.so.2{,.*}
@@ -75,7 +73,7 @@ rm -rf %{buildroot}%{_datadir}/%{name}
 %{_mandir}/man3/u8ident_c.3*
 
 %files -n u8idlint
-%license LICENSE NOTICE
+%license LICENSE COPYING NOTICE
 %{_bindir}/u8idlint
 %{_mandir}/man1/u8idlint.1*
 
@@ -83,6 +81,7 @@ rm -rf %{buildroot}%{_datadir}/%{name}
 * Sun Dec 27 2026 Reini Urban <reini.urban@gmail.com> - 0.8-1
 - Update to 0.8
 - u8ident_c.h is installed upstream
+- License: (Apache-2.0 OR GPL-2.0-or-later) AND Unicode-3.0, add COPYING
 
 * Sat Dec 26 2026 Reini Urban <reini.urban@gmail.com> - 0.7-1
 - Initial package

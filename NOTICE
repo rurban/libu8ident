@@ -1,15 +1,43 @@
 libu8ident is
-Copyright © 2017, 2021 Reini Urban.
+Copyright © 2014-2026 Reini Urban.
+Licensed under the Apache License 2.0 (LICENSE) or the GNU General Public
+License version 2 or later (COPYING).
 
-The normalization headers were created by perl-Unicode-Normalize.
-Copyright © 2001-2012 SADAHIRO Tomoyuki. Japan.
-Copyright © 2017  Reini Urban.
+The normalization code was first written by Reini Urban for the safeclib
+(MIT). mknorm.pl writes the normalization tables in the format of the
+mkheader script of perl's Unicode::Normalize by SADAHIRO Tomoyuki.
 
-Parts of the normalization code were written for cperl (u8) and the safeclib (wchar).
-Copyright © 2015-2016 cPanel Inc.
-Copyright © 2017, 2021 Reini Urban.
+The tables are generated from the Unicode Character Database and the UTS #39
+security data files:
+Copyright © 1991-2026 Unicode, Inc.
+Licensed under the Unicode License V3, https://www.unicode.org/license.txt
+Unicode and the Unicode Logo are registered trademarks of Unicode, Inc. in
+the U.S. and other countries.
 
-The Unicode Database is
-Copyright © 2021 Unicode®, Inc.
-Unicode and the Unicode Logo are registered trademarks of Unicode, Inc. in the U.S. and other countries.
-For terms of use, see http://www.unicode.org/terms_of_use.html
+The test inputs texts/bidi-sec-1.c, texts/bidi-sec-2.c and texts/bidi-sec-3.c
+are after the Trojan Source examples, https://github.com/nickboucher/trojan-source:
+
+  MIT License
+
+  Copyright (c) 2021 Nicholas Boucher
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The texts/*-1.txt test inputs are Article 1 of the Universal Declaration of
+Human Rights in its translations, which may be freely reproduced.
