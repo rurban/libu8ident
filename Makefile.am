@@ -93,7 +93,9 @@ EXTRA_DIST = mkscripts.pl mkconfus.pl mknorm.pl mktest-norm.pl mkmark.pl \
 	$(AM_V_CC)depbase=`echo $@ | sed 's|[^/]*$$|$(DEPDIR)/&|;s|\.o$$||'`;\
 	$(COMPILE) -MT $@ -MD -MP -MF $$depbase.Tpo -c -E -P -o $@ $<
 
-$(srcdir)/scripts.h $(srcdir)/scripts16.h: $(srcdir)/mkscripts.pl
+# one run writes both: a two-target rule would run it twice with make -j
+$(srcdir)/scripts16.h: $(srcdir)/scripts.h
+$(srcdir)/scripts.h: $(srcdir)/mkscripts.pl
 	cd $(srcdir) && $(PERL) mkscripts.pl
 $(srcdir)/confus.h: $(srcdir)/mkconfus.pl # confusables.txt
 	-cd $(srcdir) && $(PERL) mkconfus.pl -c

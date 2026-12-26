@@ -569,10 +569,9 @@ for (@SCXR) {
 # NFC. i.e. disallow scripts, and combining marks which do not compose
 # to NFC. Combine SC with SCX.  This is done in mkc23.c, not here.
 my $scripts16_h = "scripts16.h";
-chmod 0644, $scripts_h unless -w $scripts_h;
-chmod 0644, $scripts16_h unless -w $scripts16_h;
-
-open my $H, ">", $scripts_h or die "writing $scripts_h $!";
+# Written to temporary files, which replace the headers only when they
+# are complete: a parallel make may compile with the old ones meanwhile.
+open my $H, ">", "$scripts_h.tmp" or die "writing $scripts_h.tmp $!";
 print $H <<"EOF";
 /* ex: set ro ft=c: -*- mode: c; buffer-read-only: t -*- */
 /* libu8ident - Check unicode security guidelines for identifiers.
@@ -631,7 +630,7 @@ U8ID_LOCAL const char *const all_scripts[] = {
     // https://www.unicode.org/reports/tr31/#Table_Recommended_Scripts
 EOF
 
-open my $H16, ">", $scripts16_h or die "writing $scripts16_h $!";
+open my $H16, ">", "$scripts16_h.tmp" or die "writing $scripts16_h.tmp $!";
 print $H16 <<"EOF";
 /* ex: set ro ft=c: -*- mode: c; buffer-read-only: t -*- */
 /* libu8ident - Check unicode security guidelines for identifiers.
@@ -868,8 +867,8 @@ printf $H <<"EOF", $b, $s;
 // Maybe remove all Limited Use SC's from the list on hardcoded profiles 3-5.
 // But 120 entries is small enough.
 #ifndef EXTERN_SCRIPTS
+// clang-format off
 U8ID_LOCAL const struct scx scx_list[] = {
-    // clang-format off
 EOF
 my $size;
 ($b, $s, $size) = (0, 0, scalar @SCXR);
@@ -908,8 +907,8 @@ for my $r (@SCXR) {
   #}
 };
 printf $H <<"EOF", $b, $s, $size;
-    // clang-format on
 }; // %u ranges, %u single codepoints
+// clang-format on
 #else
 extern const struct scx scx_list[%u];
 #endif
@@ -1355,14 +1354,17 @@ printf $H <<'EOF';
 };
 #endif
 EOF
-close $H;
-close $H16;
-chmod 0444, $scripts_h;
-chmod 0444, $scripts16_h;
+close $H or die "writing $scripts_h.tmp $!";
+close $H16 or die "writing $scripts16_h.tmp $!";
 
 # some UCD comments are too hard to wrap
-system "clang-format -i $scripts_h";
-system "clang-format -i $scripts16_h";
+my $clang_format = $ENV{CLANG_FORMAT} // 'clang-format';
+for my $h ($scripts_h, $scripts16_h) {
+  system($clang_format, '-i', "--assume-filename=$h", "$h.tmp") == 0
+    or warn "$clang_format failed, $h is not formatted\n";
+  chmod 0444, "$h.tmp";
+  rename "$h.tmp", $h or die "rename $h.tmp $h $!";
+}
 
 # patch our header
 my $inc = "include/u8ident.h";
@@ -1391,7 +1393,8 @@ sub patch_ucd_major {
       print $NEW $_;
     }
   }
-  close $OLD, $NEW;
+  close $OLD;
+  close $NEW or die "$inc.new $!";
   rename $inc, "$inc.bak";
   rename "$inc.new", $inc;
 }

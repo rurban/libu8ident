@@ -1907,8 +1907,8 @@ U8ID_LOCAL const struct sc nonxid_script_list[] = {
 // Maybe remove all Limited Use SC's from the list on hardcoded profiles 3-5.
 // But 120 entries is small enough.
 #ifndef EXTERN_SCRIPTS
+// clang-format off
 U8ID_LOCAL const struct scx scx_list[] = {
-    // clang-format off
     {0x00B7, 0x00B7, GC_Po, "\x21\x29\x2c\x33\x35\x0a\x38\x3b\x39\x0b\x0f\x02\x4d\x4e\x64\x77"},	// Avst Cari Copt Dupl Elba Geor Glag Gong Goth Grek Hani Latn Lydi Mahj Perm Shaw
     {0x02BC, 0x02BC, GC_Lm, "\x05\x07\x08\x02\x9c\x1d\x88"},	// Beng Cyrl Deva Latn Lisu Thai Toto
     {0x02C7, 0x02C7, GC_Lm, "\x06\x02"},	// Bopo Latn                     
@@ -2087,8 +2087,8 @@ U8ID_LOCAL const struct scx scx_list[] = {
     {0x1BCA0, 0x1BCA3, GC_Cf, "\x33"},	// Dupl                           (Default_Ignorable)
     {0x1D360, 0x1D371, GC_No, "\x0f"},	// Hani                           (Not_XID)
     {0x1F250, 0x1F251, GC_So, "\x0f"},	// Hani                           (Not_NFKC)
-    // clang-format on
 }; // 63 ranges, 115 single codepoints
+// clang-format on
 #else
 extern const struct scx scx_list[178];
 #endif
