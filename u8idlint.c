@@ -350,10 +350,11 @@ int testfile(const char *dir, const char *fname) {
         skip = true;
       }
 #if defined HAVE_UNIWBRK_H && defined HAVE_U8_WORDBREAKS
-      if (verbose > 1 && force_break != brks[s - olds])
+      // Only compare with the UAX #29 word breaks. They join "string.h",
+      // and are not the identifier breaks of a parser.
+      if (verbose > 1 && force_break != brks[olds - line])
         fprintf(stderr, "WARN: %sbreak at U+%X \n", force_break ? "" : "no ",
                 cp);
-      force_break = brks[s - olds];
 #endif
       // first, or changed from non-word to word, and is no mark (continuation)
       if ((olds == &line[0] || force_break) && !skip) {
