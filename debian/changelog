@@ -1,5 +1,7 @@
 libu8ident (0.8-1) unstable; urgency=medium
 
   * Initial release. (Closes: #1159388)
+  * u8idlint-wordbreaks.patch from upstream: u8idlint found no errors
+    when built with libunistring.
 
  -- Reini Urban <reini.urban@gmail.com>  Sun, 27 Dec 2026 17:00:00 +0100
