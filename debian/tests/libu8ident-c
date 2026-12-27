@@ -1,0 +1,7 @@
+#!/bin/sh
+# link a program against libu8ident_c
+set -e
+cd "${AUTOPKGTEST_TMP:-$(mktemp -d)}"
+gcc -o check -DHDR='<u8ident_c.h>' "$OLDPWD/debian/tests/check.c" \
+    $(pkgconf --cflags --libs libu8ident_c)
+./check

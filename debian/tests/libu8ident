@@ -1,0 +1,10 @@
+#!/bin/sh
+# link a program against libu8ident, dynamically and statically
+set -e
+cd "${AUTOPKGTEST_TMP:-$(mktemp -d)}"
+src="$OLDPWD/debian/tests/check.c"
+gcc -o check -DHDR='<u8ident.h>' "$src" $(pkgconf --cflags --libs libu8ident)
+./check
+gcc -o check-static -DHDR='<u8ident.h>' "$src" $(pkgconf --cflags libu8ident) \
+    -Wl,-Bstatic $(pkgconf --libs-only-l libu8ident) -Wl,-Bdynamic
+./check-static

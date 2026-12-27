@@ -1,7 +1,7 @@
 Source: libu8ident
 Section: libs
 Maintainer: Reini Urban <reini.urban@gmail.com>
-Build-Depends: debhelper-compat (= 14),
+Build-Depends: debhelper-compat (= 13),
                gperf,
                libunistring-dev,
                perl,

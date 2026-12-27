@@ -1,0 +1,10 @@
+Tests: libu8ident
+Depends: build-essential, libu8ident-dev, pkgconf
+Restrictions: allow-stderr
+
+Tests: libu8ident-c
+Depends: build-essential, libu8ident-dev, pkgconf
+Restrictions: allow-stderr
+
+Tests: u8idlint
+Depends: u8idlint
