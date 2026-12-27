@@ -1,6 +1,16 @@
 libu8ident NEWS -- history of user-visible changes.  -*-indented-text-*-
 Copyright (C) 2022, 2026 Reini Urban
 
+libu8ident 0.8.1 - 2026-12-27
+
+u8idlint bugfixes:
+  With the default -xallowed only the first word of each line was
+    checked.
+  A bidi formatting char directly after an identifier, as in the Trojan
+    Source USER<RLO>, or at the start of a line was not reported.
+  Built with libunistring, it reported no errors at all.
+u8idlint.test fails on differences, it always passed before.
+
 libu8ident 0.8 - 2026-12-27
 
 libu8ident_c exports and u8ident_c.h declares the compiler API for
