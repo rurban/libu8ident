@@ -4,10 +4,11 @@
 ROOT="$(dirname "$0")"
 if [ "$ROOT" != "." ] && [ ! -d texts ]; then
     NEWTEXTS=1
-    cp -r "$ROOT"/texts . || exit 0
-    chmod +w texts || exit 0
+    cp -r "$ROOT"/texts . || exit 1
+    chmod +w texts || exit 1
 fi
 
+failed=0
 check3() {
     arg=$1
     file=texts/$2
@@ -18,8 +19,8 @@ check3() {
     if diff "$tst" "$rst"; then
 	rm -- ./"$rst"
     else
-	echo "$arg $3.rst failed"
-	exit
+	echo "FAIL: ./u8idlint $arg $file, see $rst"
+	failed=1
     fi
 }
 
@@ -65,8 +66,7 @@ check3 "" bidi-sec-2.c bidi-sec-2-c11.tst
 #./u8idlint -xc11 texts/bidi-sec-2.c > bidi-sec-2.rst &&
 #    diff texts/bidi-sec-2.tst bidi-sec-2.rst && rm bidi-sec-2.rst
 
-rm -f homo-sec-1.tst.rst
-#rm -f homo-1-p4.rst bidi-sec-1.rst bidi-sec-2.rst
 if [ -n "$NEWTEXTS" ]; then
     rm -rf texts || true
 fi
+exit $failed

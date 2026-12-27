@@ -258,6 +258,24 @@ void printfile_line(const char *dir, const char *fname, size_t line) {
     printf("%s/%s:%u\n", dir, fname, (unsigned)line);
 }
 
+/* Report a bidi formatting char in a document which is not right-to-left.
+   s is the rest of the line, starting with the char. */
+static void check_bidi(const int c, const uint32_t cp, const char *s,
+                       const char *dir, const char *fname, const size_t ln) {
+  if (!u8ident_is_bidi(cp) || u8ident_ctx()->is_rtl)
+    return;
+  const char *scripts = u8ident_existing_scripts(c);
+  if (quiet)
+    printfile_line(dir, fname, ln);
+  printf("  %s: %s (%s", s,
+         (profile == U8ID_PROFILE_6 || profile == U8ID_PROFILE_C11_6)
+             ? "WARN_BIDI"
+             : "ERR_BIDI",
+         scripts);
+  printf(" + U+%X)!\n", cp);
+  free((char *)scripts);
+}
+
 int testfile(const char *dir, const char *fname) {
   int err = 0;
   char path[256];
@@ -341,10 +359,11 @@ int testfile(const char *dir, const char *fname) {
       }
       // unicode #29 word-break, but simplified:
       // must not split at continuations (Combining marks). e.g. for
-      // texts/arabic-1.txt
+      // texts/arabic-1.txt. A continuation never ends a word, and only a
+      // start char starts one.
       bool iscont = (*id_cont)(cp);
       bool isword = prev_isword ? ((*id_start)(cp) || iscont) : (*id_start)(cp);
-      char force_break = (prev_isword != isword && !iscont);
+      char force_break = prev_isword != isword;
       if (wp - word + (s - olds) > (signed)maxlen) {
         force_break = true;
         skip = true;
@@ -380,27 +399,13 @@ int testfile(const char *dir, const char *fname) {
             memcpy(wp, olds, l);
             wp += l;
           }
-        } else {
-          // check at least for bidi chars
-          if (u8ident_is_bidi(cp)) {
-            struct ctx_t *cx = u8ident_ctx();
-            if (!cx->is_rtl) {
-              const char *scripts = u8ident_existing_scripts(c);
-              if (quiet)
-                printfile_line(dir, fname, ln);
-              printf(
-                  "  %s: %s (%s", olds,
-                  (profile == U8ID_PROFILE_6 || profile == U8ID_PROFILE_C11_6)
-                      ? "WARN_BIDI"
-                      : "ERR_BIDI",
-                  scripts);
-              printf(" + U+%X)!\n", cp);
-              free((char *)scripts);
-            }
-          }
         }
-        if (*s != '\n')
+        if (*s != '\n') {
+          // check at least for bidi chars
+          if (!isword)
+            check_bidi(c, cp, olds, dir, fname, ln);
           continue;
+        }
       }
       // bad case "\xd8\xa8\xd8\xb1\xd9\x88\xd8\xad" "بروح" Arabic
       if (!*wp && *word && force_break) { // non-empty word-end
@@ -426,6 +431,9 @@ int testfile(const char *dir, const char *fname) {
         wp = &word[0];
         skip = false;
       }
+      // the non-word char which ended a word, or started the line
+      if (!isword)
+        check_bidi(c, cp, olds, dir, fname, ln);
     }
   }
 
