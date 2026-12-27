@@ -125,6 +125,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+# shellcheck source=/dev/null
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = fedora ] || die "this script runs on Fedora only (found ${ID:-unknown})"
 
@@ -180,12 +181,14 @@ fedora() {
         local f t
         f=$(koji list-targets --quiet | awk '{print $1}' | grep -E '^f[0-9]+$' | sort -V | tail -1)
         log "fedora: koji scratch builds rawhide $f"
-        for t in rawhide $f; do koji build --scratch --nowait $t "$srpm"; done
+        for t in rawhide "$f"; do koji build --scratch --nowait "$t" "$srpm"; done
     fi
     local owner=${repo%/*}
     if ! copr-cli list "$owner" 2>/dev/null | grep -qx "Name: $name"; then
         log "fedora: create copr $owner/$name"
-        copr-cli create "$name" $(printf -- '--chroot %s ' $copr_chroots) \
+        local c chroots=()
+        for c in $copr_chroots; do chroots+=(--chroot "$c"); done
+        copr-cli create "$name" "${chroots[@]}" \
             --description "$name: https://github.com/$repo" \
             --instructions "dnf copr enable $owner/$name"
     fi
