@@ -76,7 +76,7 @@ TEXTS = texts/amharic-1.txt       texts/farsi-1.txt      texts/kannada-1.txt    
 	texts/nfc-1.c             texts/nfkc-1.c \
 	texts/bidi-sec-1.tst      texts/bidi-sec-1-c11.tst  texts/bidi-sec-1-allowed.tst \
 	texts/bidi-sec-2.tst      texts/bidi-sec-2-c11.tst  texts/bidi-sec-2-allowed.tst \
-	texts/bidi-sec-2-allowed.tst \
+	texts/bidi-sec-2-ascii.tst \
 	texts/homo-sec-1.tst   	  texts/homo-sec-1-p1.tst   texts/homo-1.tst \
 	texts/bidi-sec-1.py	  texts/homo-sec-1.js	 texts/homo-sec-1.py    texts/norm-sec-1.py \
 	texts/norm-sec-1.cperl	  texts/norm-sec-1.raku
