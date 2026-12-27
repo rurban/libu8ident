@@ -257,6 +257,20 @@ cperl with the mixed-script approach.
 The confusables API needs to be enabled with the `--enable-confus` resp.
 cmake `-DHAVE_CONFUS=ON` options.
 
+## Install
+
+On Fedora 45 and rawhide (x86_64 and aarch64), from copr:
+
+    sudo dnf copr enable rurban/libu8ident
+    sudo dnf install libu8ident-devel u8idlint
+
+`libu8ident` has the shared libraries libu8ident and libu8ident_c,
+`libu8ident-devel` the headers, pkg-config files and man pages,
+and `u8idlint` the linter. The package is under review for Fedora.
+
+Else build it from the release tarball with
+`./configure && make && make check && sudo make install`, or with cmake.
+
 ## configure options
 
 - `--with-tr31=ALLOWED,TR39,C23,ID,XID,C11,ALLUTF8,NONE`. Default: empty
@@ -803,7 +817,7 @@ codepoint.
 
 ## LICENSE
 
-Copyright (c) 2021,2022,2024 Reini Urban. All rights reserved.
+Copyright (c) 2021-2026 Reini Urban. All rights reserved.
 
 This software is dual-licensed under either the Apache-2.0 license or the
 GPL-2.0 or later. See the LICENSE and COPYING files. The tables generated
@@ -811,11 +825,6 @@ from the Unicode data files are also under the Unicode License V3, see
 NOTICE.
 
 ## TODO
-
-- NFC lookup optimization:
-  For some common combinations generate a single lookup with all the needed values:
-  NFC + PROFILE_4 + CHECK_XID with the script byte in the first decompose lookup
-  `UN8IF_canon_tbl`.
 
 - **SCX variants**: Some codepoints are combinations, valid for a number of
   scripts. These appear with the Common and Inherited scripts. When
@@ -836,11 +845,12 @@ NOTICE.
 - **[IdentifierType](http://www.unicode.org/reports/tr39/#Identifier_Status_and_Type)**
   The list of idtypes is provided, but not yet integrated into any API.
   E.g. if someone wants to allow the Technical idtype, as TR39.
-  Then you have to use `u8ident_get_idtypes ()` by yourself, and it is
-  not exported (ie. unusable from the shared library)
+  Then you have to use `u8ident_get_idtypes ()` by yourself, which is
+  internal and not exported from the shared libraries.
 
 - **gperf** for integer keys: Check perfect hash performance for some
-  sparse tables, such as i.e. confusables. See my gperf intkeys branch on
+  sparse tables, such as i.e. confusables (the script names already use
+  gperf). See my gperf intkeys branch on
   [gitlab](https://gitlab.com/rurban/gperf/commits/intkeys).
   Or my [nbperf](https://github.com/rurban/nbperf/) intkey support.
 
@@ -848,4 +858,4 @@ NOTICE.
 
 ## AUTHOR
 
-Reini Urban <reini.urban@gmail.com> 2021-2022
+Reini Urban <reini.urban@gmail.com> 2021-2026
