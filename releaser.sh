@@ -105,9 +105,9 @@ debian_unpack() {
     echo "mkdir src && tar xf ${name}_$version.orig.tar.xz -C src --strip-components=1"
 }
 
-### end of the project configuration. The code below is the same in syck
-### (pkg/releaser.sh), rcc (pkg/releaser.sh) and libu8ident (releaser.sh):
-### change it in all three.
+### end of the project configuration. The code below is the same in syck,
+### rcc, smart (pkg/releaser.sh) and libu8ident (releaser.sh):
+### change it in all four.
 die() { echo "releaser: $*" >&2; exit 1; }
 log() { echo "==> $*"; }
 
@@ -159,9 +159,14 @@ fedora() {
         11) die "fedora: $spec is at $cur, newer than $version" ;;
     esac
     fedora_prepare "$spec"
+    local s f
+    # spectool keeps a source that is there: drop the downloaded ones, which
+    # may be stale, so that the SRPM has the published files
+    for s in $(spectool -l "$spec" | sed -n 's/^[^:]*: *\(https\{0,1\}:\/\/\)/\1/p'); do
+        rm -f "$d/${s##*/}"
+    done
     (cd "$d" && spectool -g -C . "$name.spec" >/dev/null)
     # spectool exits 0 when a download fails
-    local s f
     for s in $(spectool -l "$spec" | sed 's/^[^:]*: *//'); do
         f=${s##*/}
         [ -f "$d/$f" ] || die "fedora: $f is missing, download of $s failed"
