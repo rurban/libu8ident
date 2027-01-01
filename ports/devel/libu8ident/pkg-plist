@@ -1,0 +1,14 @@
+bin/u8idlint
+include/u8ident.h
+include/u8ident_c.h
+lib/libu8ident.so
+lib/libu8ident.so.2
+lib/libu8ident.so.2.1.0
+lib/libu8ident_c.so
+lib/libu8ident_c.so.2
+lib/libu8ident_c.so.2.1.0
+libdata/pkgconfig/libu8ident.pc
+libdata/pkgconfig/libu8ident_c.pc
+share/man/man1/u8idlint.1.gz
+share/man/man3/u8ident.3.gz
+share/man/man3/u8ident_c.3.gz
