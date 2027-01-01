@@ -1,0 +1,9 @@
+Check identifiers for the Unicode security guidelines TR31 and TR39,
+with all the TR39 mixed-script profiles, the TR31 identifier character
+sets, and the Unicode normalizations. For parsers of programming
+languages, file systems, user names and the like.
+
+libu8ident is the configurable library with all profiles. libu8ident_c
+is a small, fast, TR39-specialized variant for C and C++ compilers
+(profile 4, NFC, TR39 identifier characters). u8idlint checks the
+identifiers in source files and texts.
